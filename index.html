@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sinhala Unicode ↔ FM Abhaya / Bindumathi Converter</title>
-  <style>
+  <title>FM Word Processor (Multi-Font & Key Map)</title>
+  <style id="dynamicFontStyle">
     @font-face {
       font-family: 'OutputFont';
       src:
@@ -14,543 +14,1638 @@
       font-style: normal;
       font-display: swap;
     }
-
-    :root {
-      --bg: #f4f6fb;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #d1d5db;
-      --accent: #ef4444;
-      --accent-hover: #dc2626;
-      --blue: #2563eb;
-      --blue-hover: #1d4ed8;
-      --switch-bg: #2563eb;
-    }
-
-    body.dark-theme {
-      --bg: #0b0f19;
-      --card: #111827;
-      --text: #f9fafb;
-      --muted: #9ca3af;
-      --border: #374151;
-      --switch-bg: #b50101;
-    }
-
+  </style>
+  <style id="customFontsStyle"></style>
+  <style>
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Noto Sans Sinhala", Arial, sans-serif;
+      background: #4b5563;
+      color: #111827;
+      font-family: 'OutputFont', 'FMBindumathi', 'FM Abhaya', Arial, sans-serif;
+      font-size: 10px;
+      height: 100vh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 76px;
-      transition: background 0.25s, color 0.25s;
+      overflow: hidden;
+      user-select: none;
     }
 
-    header {
-      text-align: center;
-      padding: 22px 16px 8px;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 1.45rem;
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      padding: 12px 16px 0;
-    }
-
-    .mode-btn {
-      padding: 9px 16px;
-      border-radius: 10px;
-      border: 1.5px solid var(--blue);
-      background: transparent;
-      color: var(--blue);
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .mode-btn.active {
-      background: var(--blue);
-      color: #fff;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 760px;
-      margin: 14px auto 24px;
-      padding: 0 16px;
-      flex: 1;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
-    }
-
-    label {
-      display: block;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin: 10px 0 6px;
-    }
-
-    textarea {
-      width: 100%;
-      min-height: 200px;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
-      font-size: 1.05rem;
-      line-height: 1.65;
-      resize: vertical;
-      outline: none;
-    }
-
-    textarea.fm-font {
-      font-family: 'OutputFont', 'FM Abhaya', 'FMBindumathi', sans-serif;
-      font-size: 1.35rem;
-    }
-
-    .actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    button.action {
-      padding: 11px 12px;
-      border: none;
-      border-radius: 10px;
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    #convertButton { background: var(--accent); }
-    #convertButton:hover { background: var(--accent-hover); }
-    #copyButton { background: var(--blue); }
-    #copyButton:hover { background: var(--blue-hover); }
-    #clearButton { background: #4b5563; }
-
-    .note {
-      margin-top: 12px;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    footer {
-      text-align: center;
-      padding: 14px;
-      background: #000;
-      color: #fff;
-      font-size: 0.85rem;
-    }
-
-    .theme-switch-wrapper {
-      position: fixed;
-      bottom: 16px;
-      right: 16px;
-      z-index: 1000;
-    }
-
-    .theme-switch {
-      display: inline-block;
-      position: relative;
-      width: 58px;
-      height: 32px;
-    }
-
-    .theme-switch input { opacity: 0; width: 0; height: 0; }
-
-    .slider {
-      position: absolute;
-      inset: 0;
-      background: var(--switch-bg);
-      border-radius: 999px;
-      cursor: pointer;
+    /* App Top Bar */
+    .topbar {
+      height: 34px;
+      background: #262626;
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 8px;
-      font-size: 0.95rem;
+      gap: 6px;
+      z-index: 40;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 8px; position: relative; }
+
+    .tab-dd-btn {
+      background: #ffffff;
+      color: #111827;
+      border: none;
+      border-radius: 3px;
+      height: 24px;
+      padding: 0 10px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tab-menu {
+      display: none;
+      position: absolute;
+      top: 28px;
+      left: 0;
+      background: #2d2d2d;
+      color: #ffffff;
+      border: 1px solid #444;
+      border-radius: 4px;
+      min-width: 110px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+      z-index: 60;
+      overflow: hidden;
+    }
+    .tab-menu.open { display: block; }
+    .tab-menu button {
+      width: 100%;
+      background: transparent;
+      color: #fff;
+      border: none;
+      text-align: left;
+      padding: 7px 10px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .tab-menu button:hover,
+    .tab-menu button.active { background: #1d4ed8; }
+
+    .topbar-right { display: flex; align-items: center; gap: 6px; }
+
+    .icon-btn {
+      background: transparent;
+      color: #fff;
+      border: none;
+      height: 24px;
+      padding: 0 6px;
+      font-size: 10px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.12); }
+
+    /* Ribbon Strip */
+    .ribbon {
+      background: #f3f4f6;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      z-index: 30;
+    }
+
+    .rib-panel { display: none; align-items: center; gap: 6px; }
+    .rib-panel.active { display: flex; }
+
+    .rib-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding-right: 6px;
+      border-right: 1px solid #d1d5db;
+    }
+    .rib-group:last-child { border-right: none; }
+
+    .rib-btn,
+    .rib-select,
+    .rib-label {
+      height: 22px;
+      padding: 0 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      background: #ffffff;
+      color: #111827;
+      font-size: 9px;
+      line-height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .rib-btn:hover, .rib-label:hover { background: #e5e7eb; }
+    .rib-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .rib-btn.green { background: #059669; color: #fff; border-color: #059669; }
+    .rib-btn.red { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .rib-color { width: 20px; height: 22px; padding: 0; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; cursor: pointer; }
+
+    /* Custom Real-Font List Box (no radio dots) */
+    .font-picker { position: relative; display: inline-flex; align-items: center; }
+    .font-box-btn {
+      height: 22px;
+      min-width: 122px;
+      max-width: 170px;
+      padding: 0 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      background: #ffffff;
+      color: #111827;
+      font-size: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .font-box-btn:hover { background: #e5e7eb; }
+    .font-list-popup {
+      display: none;
+      position: fixed;
+      min-width: 190px;
+      max-height: 240px;
+      overflow-y: auto;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #9ca3af;
+      border-radius: 4px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      z-index: 120;
+      padding: 3px 0;
+    }
+    .font-list-popup.open { display: block; }
+    .font-group-label {
+      font-size: 8px;
+      font-weight: 700;
+      color: #6b7280;
+      padding: 4px 8px 2px;
+      text-transform: uppercase;
+    }
+    .font-list-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      text-align: left;
+      padding: 5px 10px;
+      font-size: 10px;
+      color: #111827;
+      cursor: pointer;
+      display: block;
+    }
+    .font-list-item:hover { background: #eff6ff; }
+    .font-list-item.selected { background: #dbeafe; font-weight: 700; }
+
+    .rib-stack { display: inline-flex; flex-direction: column; gap: 2px; }
+    .rib-row { display: inline-flex; align-items: center; gap: 3px; }
+
+    /* Workspace */
+    .workspace {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background: #6b7280;
+    }
+
+    .zoom-stage { transform-origin: top center; }
+    .pages-stack { display: flex; flex-direction: column; align-items: center; gap: 16px; position: relative; }
+
+    /* Single unified Word-like page format */
+    .a4-page {
+      width: 21cm;
+      min-height: 29.7cm;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+      padding: 1.27cm 1.27cm 1.27cm 1.9cm;
+      font-family: 'OutputFont', 'FMBindumathi', 'FM Bindumathi', 'FM Abhaya', 'FMAbhaya', sans-serif;
+      font-size: 11pt;
+      line-height: 1.18;
+      letter-spacing: 0;
+      word-spacing: 0;
+      tab-size: 8;
+      -moz-tab-size: 8;
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      font-variant-ligatures: none;
+      font-kerning: none;
+      user-select: text;
+      position: relative;
+    }
+
+    .a4-page p, .a4-page div {
+      margin: 0;
+      padding: 0;
+    }
+
+    .a4-page.fit-one-page {
+      height: 29.7cm;
+      overflow: hidden;
+    }
+
+    .a4-page.font-english {
+      font-family: 'Times New Roman', Times, serif;
+    }
+
+    .a4-page.landscape {
+      width: 29.7cm;
+      min-height: 21cm;
+    }
+    .a4-page.landscape.fit-one-page {
+      height: 21cm;
+    }
+
+    .a4-page:empty::before {
+      content: "fuys Helakuru u.ska Sinhala Unicode ghsma lrkak'''";
+      color: #9ca3af;
+      pointer-events: none;
+    }
+    .a4-page.font-english:empty::before {
+      content: "Type English text here...";
+    }
+
+    .page-header-box, .page-footer-box {
+      display: none;
+      font-family: 'OutputFont', 'FMBindumathi', sans-serif;
+      font-size: 9pt;
+      color: #4b5563;
+      border-bottom: 1px dashed #cbd5e1;
+      padding-bottom: 2px;
+      margin-bottom: 4px;
+      outline: none;
+    }
+    .page-footer-box {
+      border-bottom: none;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 2px;
+      margin-top: 6px;
+      margin-bottom: 0;
+    }
+    .a4-page.show-hf .page-header-box,
+    .a4-page.show-hf .page-footer-box { display: block; }
+
+    .page-num-badge {
+      display: none;
+      position: absolute;
+      bottom: 6px;
+      right: 12px;
+      font-size: 9pt;
+      color: #6b7280;
+      pointer-events: none;
+    }
+    .a4-page.show-pnum .page-num-badge { display: block; }
+
+    .draw-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      display: none;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .draw-canvas.active { display: block; }
+
+    .doc-table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 4px 0;
+      font-size: 10.5pt;
+      line-height: 1.15;
+    }
+    .doc-table td, .doc-table th {
+      border: 1px solid #374151;
+      padding: 2px 5px;
+      vertical-align: top;
+    }
+    .doc-table.borderless td, .doc-table.borderless th { border: none; }
+    .doc-table.selected-table { outline: 2px solid #2563eb; }
+
+    /* Sheets */
+    .sheet-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      background: #1c1c1e;
+      color: #f9fafb;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      padding: 12px 14px 18px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .sheet-handle { width: 34px; height: 3px; background: #52525b; border-radius: 999px; margin: 0 auto 8px; }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #323236; margin-bottom: 10px; }
+    .sheet-title { font-size: 10px; font-weight: 700; }
+    .sheet-done { background: transparent; border: none; color: #60a5fa; font-size: 10px; font-weight: 700; cursor: pointer; }
+    .sheet-sec { font-size: 9px; color: #a1a1aa; margin: 12px 0 6px; }
+    .sheet-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2c2c2e; gap: 8px; font-size: 9px; }
+    .sheet-row select, .sheet-row input {
+      background: #27272a; color: #fff; border: 1px solid #52525b; border-radius: 4px; font-size: 9px; width: 180px; padding: 4px 6px;
+    }
+    .orient-box { display: flex; gap: 8px; }
+    .orient-btn { width: 34px; height: 26px; border-radius: 4px; border: 1px solid #52525b; background: #27272a; color: #fff; cursor: pointer; }
+    .orient-btn.active { border-color: #60a5fa; background: #1e3a8a; }
+    .stepper { display: inline-flex; align-items: center; gap: 6px; }
+    .step-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #71717a; background: transparent; color: #fff; cursor: pointer; }
+
+    .statusbar {
+      height: 20px;
+      background: #18181b;
+      color: #e4e4e7;
+      font-size: 9px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    @media print {
+      body { background: #fff; height: auto; overflow: visible; }
+      .topbar, .ribbon, .statusbar, .sheet-backdrop, .draw-canvas, .font-list-popup { display: none !important; }
+      .workspace { padding: 0; overflow: visible; display: block; background: #fff; }
+      .zoom-stage { transform: none !important; }
+      .pages-stack { gap: 0; }
+      .a4-page { box-shadow: none; margin: 0; page-break-after: always; break-after: page; overflow: visible; }
+      .doc-table.borderless td, .doc-table.borderless th { border: none !important; }
+      .doc-table.selected-table { outline: none !important; }
+      @page { size: A4; margin: 0; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Sinhala Unicode ↔ FM Abhaya / Bindumathi Converter</h1>
-  </header>
 
-  <div class="toolbar">
-    <button id="modeUniToFm" class="mode-btn active" type="button">Unicode → FM Abhaya</button>
-    <button id="modeFmToUni" class="mode-btn" type="button">FM Abhaya / Bindumathi → Unicode</button>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button id="tabBtn" class="tab-dd-btn" type="button">Home ▾</button>
+      <div id="tabMenu" class="tab-menu">
+        <button type="button" data-tab="file">File</button>
+        <button type="button" data-tab="home" class="active">Home</button>
+        <button type="button" data-tab="insert">Insert</button>
+        <button type="button" data-tab="layout">Layout</button>
+        <button type="button" data-tab="table">Table</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button id="btnFit1Page" class="icon-btn" type="button" title="Fit to 1 Word Page">1P</button>
+      <button id="btnSave" class="icon-btn" type="button" title="Save">💾</button>
+      <button id="btnUndo" class="icon-btn" type="button" title="Undo">↩</button>
+      <button id="btnRedo" class="icon-btn" type="button" title="Redo">↪</button>
+      <button id="btnPrint" class="icon-btn" type="button" title="Print / PDF">🖨</button>
+    </div>
   </div>
 
-  <main class="container">
-    <div class="card">
-      <label id="inputLabel" for="input">Sinhala Unicode (Type / Paste)</label>
-      <textarea id="input" placeholder="මෙහි සිංහල Unicode ටයිප් කරන්න..." spellcheck="false"></textarea>
-
-      <label id="outputLabel" for="output">FM Abhaya Output</label>
-      <textarea id="output" class="fm-font" placeholder="w wd we wE b B" spellcheck="false" readonly></textarea>
-
-      <div class="actions">
-        <button id="convertButton" class="action" type="button">Convert</button>
-        <button id="copyButton" class="action" type="button">Copy</button>
-        <button id="clearButton" class="action" type="button">Clear</button>
+  <div class="ribbon">
+    <div id="panel-home" class="rib-panel active">
+      <div class="rib-group">
+        <button id="btnPaste" class="rib-btn" type="button">Paste</button>
+        <button id="btnPasteFmt" class="rib-btn" type="button">Paste Fmt</button>
+        <div class="rib-stack">
+          <div class="rib-row">
+            <button id="btnCut" class="rib-btn" type="button">Cut</button>
+            <button id="btnCopy" class="rib-btn" type="button">Copy</button>
+            <button id="btnCopyFmt" class="rib-btn" type="button">Copy Fmt</button>
+          </div>
+          <div class="rib-row">
+            <button id="btnClear" class="rib-btn" type="button">Clear</button>
+            <button id="btnClearFmt" class="rib-btn" type="button">Clear Fmt</button>
+          </div>
+        </div>
       </div>
 
-      <p class="note">
-        සටහන: FMBindumathi / FM Abhaya ලේඛන සඳහා <code>^...&amp;</code>, <code>$</code>, <code>x</code>, <code>ï</code>, <code>õ</code>, <code>Å</code>, <code>ê</code>, <code>Ó</code> සහ නිල වචන normalization rules ඇතුළත් කර ඇත.
-      </p>
+      <div class="rib-group">
+        <div class="rib-stack">
+          <div class="rib-row">
+            <div class="font-picker">
+              <button id="fontBoxBtn" class="font-box-btn" type="button" title="Font">
+                <span id="fontBoxLabel">FMBindumathi</span>
+                <span>▾</span>
+              </button>
+              <input id="fontNameSelect" type="hidden" value="builtin:FMBindumathi" />
+            </div>
+            <select id="fontSizeSelect" class="rib-select" title="Font Size">
+              <option value="2">9.5 pt</option>
+              <option value="3" selected>11 pt</option>
+              <option value="4">12 pt</option>
+              <option value="5">14 pt</option>
+              <option value="6">18 pt</option>
+            </select>
+            <button id="btnFontGrow" class="rib-btn" type="button">A+</button>
+            <button id="btnFontShrink" class="rib-btn" type="button">A-</button>
+          </div>
+          <div class="rib-row">
+            <button type="button" class="rib-btn" data-cmd="bold"><b>B</b></button>
+            <button type="button" class="rib-btn" data-cmd="italic"><i>I</i></button>
+            <button type="button" class="rib-btn" data-cmd="underline"><u>U</u></button>
+            <input id="highlightColor" class="rib-color" type="color" value="#fef08a" />
+            <button id="btnHighlight" class="rib-btn" type="button">Highlight</button>
+            <input id="textColor" class="rib-color" type="color" value="#000000" />
+            <button id="btnTextColor" class="rib-btn" type="button">A</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rib-group">
+        <div class="rib-stack">
+          <div class="rib-row">
+            <button type="button" class="rib-btn" data-cmd="justifyLeft">Left</button>
+            <button type="button" class="rib-btn" data-cmd="justifyCenter">Center</button>
+            <button type="button" class="rib-btn" data-cmd="justifyRight">Right</button>
+            <button type="button" class="rib-btn" data-cmd="justifyFull">Justify</button>
+          </div>
+          <div class="rib-row">
+            <select id="lineSpacingSelect" class="rib-select" title="Line spacing">
+              <option value="1.0">1.0</option>
+              <option value="1.15">1.15</option>
+              <option value="1.18" selected>1.18 (Word)</option>
+              <option value="1.3">1.3</option>
+              <option value="1.45">1.45</option>
+            </select>
+            <button id="btnNoSpacing" class="rib-btn" type="button">No Spacing</button>
+            <button id="zoomOut" class="rib-btn" type="button">-</button>
+            <span id="zoomLabel" class="rib-btn" style="cursor:default;">100%</span>
+            <button id="zoomIn" class="rib-btn" type="button">+</button>
+            <button id="zoomFit" class="rib-btn" type="button">Fit</button>
+          </div>
+        </div>
+      </div>
     </div>
-  </main>
 
-  <footer>
-    Sinhala Unicode ↔ FM Converter • Hosted free on GitHub Pages
-  </footer>
+    <div id="panel-insert" class="rib-panel">
+      <div class="rib-group">
+        <button id="btnInsertPageBreak" class="rib-btn" type="button">Page Break</button>
+        <label class="rib-label" for="imgFileInput">Picture<input id="imgFileInput" type="file" accept="image/*" hidden /></label>
+        <button id="btnInsertHeader" class="rib-btn" type="button">Header</button>
+        <button id="btnInsertFooter" class="rib-btn" type="button">Footer</button>
+        <button id="btnInsertPageNum" class="rib-btn" type="button">Page Number</button>
+      </div>
+    </div>
 
-  <div class="theme-switch-wrapper">
-    <label class="theme-switch" for="checkbox" title="Toggle Dark/Light Theme">
-      <input type="checkbox" id="checkbox" />
-      <span class="slider"><span>☀️</span><span>🌙</span></span>
-    </label>
+    <div id="panel-layout" class="rib-panel">
+      <div class="rib-group">
+        <button id="openPageSetup" class="rib-btn active" type="button">Page Setup (cm)</button>
+        <button id="toggleFitOnePage" class="rib-btn" type="button">Lock 1 Word Page</button>
+      </div>
+    </div>
+
+    <div id="panel-table" class="rib-panel">
+      <div class="rib-group">
+        <button id="tblStyleToggle" class="rib-btn" type="button">Borders On/Off</button>
+        <button id="tblAddRow" class="rib-btn" type="button">+ Row</button>
+        <button id="tblDelRow" class="rib-btn red" type="button">- Row</button>
+      </div>
+    </div>
+
+    <div id="panel-file" class="rib-panel">
+      <div class="rib-group">
+        <button id="btnNewDoc" class="rib-btn" type="button">New</button>
+        <label class="rib-label" for="fontFileSinhala">+ Sinhala FM Font<input id="fontFileSinhala" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden /></label>
+        <label class="rib-label" for="fontFileEnglish">+ English / Unicode Font<input id="fontFileEnglish" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden /></label>
+        <button id="openFontManager" class="rib-btn" type="button">Fonts List</button>
+        <button id="btnExportPdf" class="rib-btn" type="button" style="background:#1d4ed8;color:#fff;border-color:#1d4ed8;">Save PDF</button>
+        <button id="btnExportDoc" class="rib-btn green" type="button">Save Word (.doc)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fontListPopup" class="font-list-popup"></div>
+
+  <div id="workspace" class="workspace">
+    <div id="zoomStage" class="zoom-stage">
+      <div id="pagesStack" class="pages-stack">
+        <div id="editor" class="a4-page show-pnum" contenteditable="true" spellcheck="false">
+          <div class="page-header-box" contenteditable="true">Header</div>
+          <div class="page-footer-box" contenteditable="true">Footer</div>
+          <div class="page-num-badge">1</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pageSetupSheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <span class="sheet-title">Page Setup (cm)</span>
+        <button id="closePageSetup" class="sheet-done" type="button">Done</button>
+      </div>
+      <div class="sheet-row"><span>Size</span><select id="paperSize"><option value="A4" selected>A4</option><option value="Letter">Letter</option><option value="Legal">Legal</option></select></div>
+      <div class="sheet-row"><span>Orientation</span><div class="orient-box"><button id="orientPortrait" class="orient-btn active" type="button">▯</button><button id="orientLandscape" class="orient-btn" type="button">▭</button></div></div>
+      <div class="sheet-row"><span>Width (cm)</span><input id="paperW" type="number" step="0.01" value="21.00" /></div>
+      <div class="sheet-row"><span>Height (cm)</span><input id="paperH" type="number" step="0.01" value="29.70" /></div>
+      <div class="sheet-sec">Margins (cm)</div>
+      <div class="sheet-row"><span>Top (cm)</span><input id="mTop" type="number" step="0.05" value="1.27" /></div>
+      <div class="sheet-row"><span>Left (cm)</span><input id="mLeft" type="number" step="0.05" value="1.90" /></div>
+      <div class="sheet-row"><span>Right (cm)</span><input id="mRight" type="number" step="0.05" value="1.27" /></div>
+      <div class="sheet-row"><span>Bottom (cm)</span><input id="mBottom" type="number" step="0.05" value="1.27" /></div>
+    </div>
+  </div>
+
+  <div id="fontManagerSheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <span class="sheet-title">Loaded Fonts</span>
+        <button id="closeFontManager" class="sheet-done" type="button">Done</button>
+      </div>
+      <div id="loadedFontsList"></div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="statusText">FM-Only Mode (No Unicode)</span>
+    <span id="pageInfo">1/1 • A4 • 21.00 × 29.70 cm</span>
   </div>
 
   <script>
-    // ==========================================
-    // 1. UNICODE -> FM ABHAYA LOGIC
-    // ==========================================
-    const BASE_UNI_TO_FM = {
-      'අ': 'w', 'ආ': 'wd', 'ඇ': 'we', 'ඈ': 'wE', 'ඉ': 'b', 'ඊ': 'B',
-      'උ': 'W', 'ඌ': 'W!', 'එ': 't', 'ඒ': 'ta', 'ඓ': 'ft', 'ඔ': 'T', 'ඕ': '´', 'ඖ': 'T!',
-      'ක': 'l', 'ඛ': 'L', 'ග': '.', 'ඝ': '>', 'ඞ': 'Ù', 'ඟ': 'Õ',
-      'ච': 'p', 'ඡ': 'P', 'ජ': 'c', 'ඣ': 'C', 'ඤ': '[', 'ඥ': '{', 'ඦ': '`c',
-      'ට': 'g', 'ඨ': 'G', 'ඩ': 'v', 'ඪ': 'V', 'ණ': 'K', 'ඬ': '~',
-      'ත': ';', 'ථ': ':', 'ද': 'o', 'ධ': 'O', 'න': 'k', 'ඳ': '|',
-      'ප': 'm', 'ඵ': 'M', 'බ': 'n', 'භ': 'N', 'ම': 'u', 'ඹ': 'U',
-      'ය': 'h', 'ර': 'r', 'ල': ',', 'ව': 'j',
-      'ශ': 'Y', 'ෂ': 'I', 'ස': 'i', 'හ': 'y', 'ළ': '<', 'ෆ': '*',
-      'ා': 'd', 'ැ': 'e', 'ෑ': 'E', 'ි': 's', 'ී': 'S',
-      'ු': 'q', 'ූ': 'Q', 'ෘ': 'D', 'ෲ': 'DD', 'ෟ': '!', '්': 'a',
-      'ං': 'x', 'ඃ': '#'
+    const FM_KEY_MAP = {
+      'අ': 'w', 'ආ': 'wd', 'ඇ': 'we', 'ඈ': 'wE',
+      'ඉ': 'b', 'ඊ': 'B', 'උ': 'W', 'ඌ': 'W!',
+      'ඍ': 'R', 'ඎ': 'R', 'ඏ': 'R', 'ඐ': 'R',
+      'එ': 't', 'ඒ': 'ta', 'ඓ': 'ft',
+      'ඔ': 'T', 'ඕ': '´', 'ඖ': 'T!',
+      'ක': 'l', 'කා': 'ld', 'කැ': 'le', 'කෑ': 'lE', 'කි': 'ls', 'කී': 'lS',
+      'කු': 'l=', 'කූ': 'l+', 'කෙ': 'fl', 'කේ': 'fla', 'කො': 'fld', 'කෝ': 'flda',
+      'කෞ': 'fl!', 'ක්': 'la', 'කෘ': 'lD', 'කෲ': 'lDD', 'කං': 'lx', 'කඃ': 'l#',
+      'ඛ': 'L', 'ඛා': 'Ld', 'ඛැ': 'Le', 'ඛෑ': 'LE', 'ඛි': 'Å', 'ඛී': 'Ç',
+      'ඛු': 'Lq', 'ඛූ': 'LQ', 'ඛෙ': 'fn', 'ඛේ': 'fÄ', 'ඛො': 'fLd', 'ඛෝ': 'fLda',
+      'ඛෞ': 'fL!', 'ඛ්': 'Ä', 'ඛෘ': 'LD', 'ඛෲ': 'LDD', 'ඛං': 'Lx', 'ඛඃ': 'L#',
+      'ග': '.', 'ගා': '.d', 'ගැ': '.e', 'ගෑ': '.E', 'ගි': '.s', 'ගී': '.S',
+      'ගු': '.=', 'ගූ': '.+', 'ගෙ': 'f.', 'ගේ': 'f.a', 'ගො': 'f.d', 'ගෝ': 'f.da',
+      'ගෞ': 'f.!', 'ග්': '.a', 'ගෘ': '.D', 'ගෲ': '.DD', 'ගං': '.x', 'ගඃ': '.#',
+      'ඝ': '>', 'ඝා': '>d', 'ඝැ': '>e', 'ඝෑ': '>E', 'ඝි': '>s', 'ඝී': '>S',
+      'ඝු': '>q', 'ඝූ': '>Q', 'ඝෙ': 'f>', 'ඝේ': 'f>a', 'ඝො': 'f>d', 'ඝෝ': 'f>da',
+      'ඝෞ': 'f>!', 'ඝ්': '>a', 'ඝෘ': '>D', 'ඝෲ': '>DD', 'ඝං': '>x', 'ඝඃ': '>#',
+      'ඞ': 'Ù', 'ඞී': 'ü', 'ඟ': 'Õ', 'ඟා': 'Ûd', 'ඟැ': 'Ûe', 'ඟෑ': 'ÛE',
+      'ඟි': 'Ûs', 'ඟී': 'ÛS', 'ඟු': 'Ûq', 'ඟූ': 'ÛQ', 'ඟෙ': 'fÛ', 'ඟේ': 'fÛa',
+      'ඟො': 'fÕd', 'ඟෝ': 'fÛda', 'ඟෞ': 'fÛ!', 'ඟ්': 'Ûa', 'ඟං': 'Ûx', 'ඟඃ': 'Û#',
+      'ච': 'p', 'චා': 'pd', 'චැ': 'pe', 'චෑ': 'pE', 'චි': 'Ñ', 'චී': 'Ö',
+      'චු': 'pq', 'චූ': 'pQ', 'චෙ': 'fp', 'චේ': 'fÉ', 'චො': 'fpd', 'චෝ': 'fpda',
+      'චෞ': 'fp!', 'ච්': 'É', 'චං': 'px', 'චඃ': 'p#',
+      'ඡ': 'P', 'ඡා': 'Pd', 'ඡැ': 'Pe', 'ඡෑ': 'PE', 'ඡි': 'ý', 'ඡී': 'Â',
+      'ඡු': 'Pq', 'ඡූ': 'PQ', 'ඡෙ': 'fP', 'ඡේ': 'fþ', 'ඡො': 'fPd', 'ඡෝ': 'fPda',
+      'ඡෞ': 'fP!', 'ඡ්': 'þ', 'ඡං': 'Px', 'ඡඃ': 'P#',
+      'ජ': 'c', 'ජා': 'cd', 'ජැ': 'ce', 'ජෑ': 'cE', 'ජි': 'ð', 'ජී': 'Ô',
+      'ජු': 'cq', 'ජූ': 'cQ', 'ජෙ': 'fc', 'ජේ': 'f–', 'ජො': 'fcd', 'ජෝ': 'fcda',
+      'ජෞ': 'fc!', 'ජ්': 'Ê', 'ජං': 'cx', 'ජඃ': 'c#',
+      'ඣ': 'Cc', 'ඤ': '[', 'ඤු': '™', 'ඥ': '{',
+      'ට': 'g', 'ටා': 'gd', 'ටැ': 'ge', 'ටෑ': 'gE', 'ටි': 'á', 'ටී': 'à',
+      'ටු': 'gq', 'ටූ': 'gQ', 'ටෙ': 'fg', 'ටේ': 'fÜ', 'ටො': 'fgd', 'ටෝ': 'fgda',
+      'ටෞ': 'fg!', 'ට්': 'Ü', 'ටං': 'gx', 'ටඃ': 'g#',
+      'ඨ': 'G', 'ඨා': 'Gd', 'ඨැ': 'Ge', 'ඨෑ': 'GE', 'ඨි': 'À', 'ඨී': 'Á',
+      'ඨු': 'Gq', 'ඨූ': 'GQ', 'ඨෙ': 'fG', 'ඨේ': 'fGa', 'ඨො': 'fGd', 'ඨෝ': 'fGda',
+      'ඨ්': 'Ga', 'ඨං': 'Gx', 'ඨඃ': 'G#',
+      'ඩ': 'v', 'ඩා': 'vd', 'ඩැ': 've', 'ඩෑ': 'vE', 'ඩි': 'ä', 'ඩී': 'ã',
+      'ඩු': 'vq', 'ඩූ': 'vQ', 'ඩෙ': 'fv', 'ඩේ': 'fâ', 'ඩො': 'fvd', 'ඩෝ': 'fvda',
+      'ඩෞ': 'fv!', 'ඩ්': 'â', 'ඩං': 'vx', 'ඩඃ': 'v#',
+      'ඪ': 'V', 'ඪී': 'Î', 'ණ': 'K', 'ණී': '”', 'ඬි': 'ç', 'ඬී': 'é', 'ඬ්': 'å',
+      'ත': ';', 'තා': ';d', 'තැ': ';e', 'තෑ': ';E', 'ති': ';s', 'තී': ';S',
+      'තු': ';=', 'තූ': ';+', 'තෙ': 'f;', 'තේ': 'f;a', 'තො': 'f;d', 'තෝ': 'f;da',
+      'තෞ': 'f;!', 'ත්': ';a', 'තං': ';x', 'තඃ': ';#',
+      'ථ': ':', 'ථී': 'Ò', 'ථෙ': 'f(', 'ථේ': 'f(a', 'ථො': 'f(d', 'ථෝ': 'f(da',
+      'ද': 'o', 'දා': 'od', 'දැ': 'oe', 'දෑ': 'oE', 'දි': 'È', 'දී': '§',
+      'දු': 'ÿ', 'දූ': '¥', 'දෙ': 'fo', 'දේ': 'foa', 'දො': 'fod', 'දෝ': 'foda',
+      'දෞ': 'fo!', 'ද්': 'oa', 'දං': 'ox', 'දඃ': 'o#',
+      'ධ': 'O', 'ධා': 'Od', 'ධැ': 'Oe', 'ධෑ': 'OE', 'ධි': 'ê', 'ධී': 'ë',
+      'ධෙ': 'fO', 'ධේ': 'fè', 'ධො': 'fOd', 'ධෝ': 'fOda', 'ධ්': 'è', 'ධං': 'Ox',
+      'න': 'k', 'නා': 'kd', 'නැ': 'ke', 'නෑ': 'kE', 'නි': 'ks', 'නී': 'kS',
+      'නු': 'kq', 'නූ': 'kQ', 'නෙ': 'fk', 'නේ': 'fka', 'නො': 'fkd', 'නෝ': 'fkda',
+      'නෞ': 'fk!', 'න්': 'ka', 'නං': 'kx', 'නඃ': 'k#',
+      'ඳ': '|', 'ඳි': '¢', 'ඳී': '£', 'ඳු': '÷', 'ඳූ': 'ª', 'ඳේ': 'f|a', 'ඳ්': '|a',
+      'ප': 'm', 'පා': 'md', 'පැ': 'me', 'පෑ': 'mE', 'පි': 'ms', 'පී': 'mS',
+      'පු': 'mq', 'පූ': 'mQ', 'පෙ': 'fm', 'පේ': 'fma', 'පො': 'fmd', 'පෝ': 'fmda',
+      'පෞ': 'fm!', 'ප්': 'ma', 'පං': 'mx', 'පඃ': 'm#',
+      'ඵ': 'M', 'ඵි': 'Ý', 'ඵී': 'Ú',
+      'බ': 'n', 'බා': 'nd', 'බැ': 'ne', 'බෑ': 'nE', 'බි': 'ì', 'බී': 'î',
+      'බු': 'nq', 'බූ': 'nQ', 'බෙ': 'fn', 'බේ': 'fí', 'බො': 'fnd', 'බෝ': 'fnda',
+      'බෞ': 'fn!', 'බ්': 'í', 'බං': 'nx', 'බඃ': 'n#',
+      'භ': 'N', 'භා': 'Nd', 'භැ': 'Ne', 'භෑ': 'NE', 'භි': 'Ns', 'භී': 'NS',
+      'භෙ': 'fN', 'භේ': 'fNa', 'භො': 'fNd', 'භෝ': 'fNda', 'භ්': 'Na', 'භං': 'Nx',
+      'ම': 'u', 'මා': 'ud', 'මැ': 'ue', 'මෑ': 'uE', 'මි': 'ñ', 'මී': 'ó',
+      'මු': 'uq', 'මූ': 'uQ', 'මෙ': 'fu', 'මේ': 'fï', 'මො': 'fud', 'මෝ': 'fuda',
+      'මෞ': 'fu!', 'ම්': 'ï', 'මං': 'ux', 'මඃ': 'u#',
+      'ඹ': 'U', 'ඹි': 'ô', 'ඹී': 'ö', 'ඹ්': 'ò',
+      'ය': 'h', 'යා': 'hd', 'යැ': 'he', 'යෑ': 'hE', 'යි': 'hs', 'යී': 'hS',
+      'යු': 'hq', 'යූ': 'hQ', 'යෙ': 'fh', 'යේ': 'fha', 'යො': 'fhd', 'යෝ': 'fhda',
+      'ය්': 'ha', 'යං': 'hx', 'යඃ': 'h#',
+      'ර': 'r', 'රා': 'rd', 'රැ': '/', 'රෑ': '?', 'රි': 'ß', 'රී': 'Í',
+      'රු': 're', 'රූ': 'rE', 'රෙ': 'fr', 'රේ': 'f¾', 'රො': 'frd', 'රෝ': 'frda',
+      'රෞ': 'fr!', 'ර්': '¾', 'රං': 'rx', 'රඃ': 'r#',
+      'ල': ',', 'ලා': ',d', 'ලැ': ',e', 'ලෑ': ',E', 'ලි': ',s', 'ලී': ',S',
+      'ලු': 'Æ', 'ලූ': '¨', 'ලෙ': 'f,', 'ලේ': 'f,a', 'ලො': 'f,d', 'ලෝ': 'f,da',
+      'ලෞ': 'f,!', 'ල්': ',a', 'ලං': ',x', 'ලඃ': ',#',
+      'ව': 'j', 'වා': 'jd', 'වැ': 'je', 'වෑ': 'jE', 'වි': 'ú', 'වී': 'ù',
+      'වු': 'jq', 'වූ': 'jQ', 'වෙ': 'fj', 'වේ': 'fõ', 'වො': 'fjd', 'වෝ': 'fjda',
+      'ව්': 'õ', 'වං': 'jx', 'වඃ': 'j#',
+      'ශ': 'Y', 'ශා': 'Yd', 'ශැ': 'Ye', 'ශෑ': 'YE', 'ශි': 'Ys', 'ශී': 'YS',
+      'ශෙ': 'fY', 'ශේ': 'fYa', 'ශො': 'fYd', 'ශෝ': 'fYda', 'ශ්': 'Ya', 'ශං': 'Yx',
+      'ෂ': 'I', 'ෂා': 'Id', 'ෂැ': 'Ie', 'ෂෑ': 'IE', 'ෂි': 'Is', 'ෂී': 'IS',
+      'ෂෙ': 'fI', 'ෂේ': 'fIa', 'ෂො': 'fId', 'ෂෝ': 'fIda', 'ෂ්': 'Ia', 'ෂං': 'Ix',
+      'ස': 'i', 'සා': 'id', 'සැ': 'ie', 'සෑ': 'iE', 'සි': 'is', 'සී': 'iS',
+      'සු': 'iq', 'සූ': 'iQ', 'සෙ': 'fi', 'සේ': 'fia', 'සො': 'fid', 'සෝ': 'fida',
+      'සෞ': 'fi!', 'ස්': 'ia', 'සං': 'ix', 'සඃ': 'i#',
+      'හ': 'y', 'හා': 'yd', 'හැ': 'ye', 'හෑ': 'yE', 'හි': 'ys', 'හී': 'yS',
+      'හු': 'yq', 'හූ': 'yQ', 'හෙ': 'fy', 'හේ': 'fya', 'හො': 'fyd', 'හෝ': 'fyda',
+      'හ්': 'ya', 'හං': 'yx', 'හඃ': 'y#',
+      'ළ': '<', 'ළා': '<d', 'ළැ': '<e', 'ළෑ': '<E', 'ළි': '<s', 'ළී': '<S',
+      'ළු': '¿', 'ළෙ': 'f<', 'ළේ': 'f<a', 'ළො': 'f<d', 'ළෝ': 'f<da', 'ළ්': '<a',
+      'ෆ': '*', 'ෆා': '*d', 'ෆැ': '*e', 'ෆෑ': '*E', 'ෆි': '*s', 'ෆී': '*S',
+      'ෆෙ': 'f*', 'ෆේ': 'f*', 'ෆො': 'f*d', 'ෆෝ': 'f*da', 'ෆ්': '*a',
+      'ෟ': '!', 'ං': 'x', 'ංඃ': 'x#', '්‍ර': '%'
     };
 
-    function convertUniToFm(text) {
-      let out = text;
-      out = out.replace(/([ක-ෆ])්‍‍ර/g, '$1%').replace(/([ක-ෆ])්‍ර/g, '$1%');
-      out = out.replace(/([ක-ෆ])්‍ය/g, '$1H');
-      out = out.replace(/ර්([ක-ෆ])/g, '¾$1');
+    const MULTI_KEYS = Object.keys(FM_KEY_MAP).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
 
-      out = out.replace(/([ක-ෆ]%?H?)ෛ/g, 'ff$1');
-      out = out.replace(/([ක-ෆ]%?H?)ො/g, 'f$1d');
-      out = out.replace(/([ක-ෆ]%?H?)ෝ/g, 'f$1da');
-      out = out.replace(/([ක-ෆ]%?H?)ෞ/g, 'f$1!');
-      out = out.replace(/([ක-ෆ]%?H?)ේ/g, 'f$1a');
-      out = out.replace(/([ක-ෆ]%?H?)ෙ/g, 'f$1');
-
-      let res = '';
-      for (const ch of out) {
-        res += BASE_UNI_TO_FM[ch] ?? ch;
-      }
-      return res;
+    function applyFmPostRules(fmStr) {
+      return fmStr
+        .replace(/CO/g, 'Cc')
+        .replace(/ua/g, 'ï').replace(/fua/g, 'fï')
+        .replace(/us/g, 'ñ').replace(/uS/g, 'ó')
+        .replace(/ps/g, 'Ñ').replace(/pS/g, 'Ö').replace(/pa/g, 'É')
+        .replace(/ga/g, 'Ü').replace(/gs/g, 'à').replace(/gS/g, 'Á')
+        .replace(/ja/g, 'õ').replace(/js/g, 'ú').replace(/õS/g, 'ù').replace(/jS/g, 'ù')
+        .replace(/rs/g, 'ß').replace(/rS/g, 'Í')
+        .replace(/os/g, 'È').replace(/oS/g, '§')
+        .replace(/\|s/g, '¢').replace(/\|S/g, '£');
     }
 
-    // ==========================================
-    // 2. FM ABHAYA / BINDUMATHI -> UNICODE
-    // ==========================================
-    const FM_CONS = {
-      'l': 'ක', 'L': 'ඛ', '.': 'ග', '>': 'ඝ', 'Ù': 'ඞ', 'Õ': 'ඟ',
-      'p': 'ච', 'P': 'ඡ', 'c': 'ජ', 'C': 'ඣ', '[': 'ඤ', '{': 'ඥ',
-      'g': 'ට', 'G': 'ඨ', 'v': 'ඩ', 'V': 'ඪ', 'K': 'ණ', '~': 'ඬ',
-      ';': 'ත', ':': 'ථ', 'o': 'ද', 'O': 'ධ', 'k': 'න', '|': 'ඳ',
-      'm': 'ප', 'M': 'ඵ', 'n': 'බ', 'N': 'භ', 'u': 'ම', 'U': 'ඹ',
-      'h': 'ය', 'r': 'ර', ',': 'ල', 'j': 'ව',
-      'Y': 'ශ', 'I': 'ෂ', 'i': 'ස', 'y': 'හ', '<': 'ළ', '*': 'ෆ'
-    };
+    function convertUniToFm(text) {
+      let s = text
+        .replace(/([ක-ෆ])\u0DCA\u200Dර/g, '$1%')
+        .replace(/([ක-ෆ])\u0DCA\u200Dය/g, '$1H')
+        .replace(/ර්\u200D?([ක-ෆ])/g, '¾$1')
+        .replace(/[\u200C\u200D]/g, '');
 
-    const FM_SPECIAL_CONS = {
-      '¥': 'දු', 'ÿ': 'දූ', 'ø': 'ද්‍ර', '÷': 'ඳු', '£': 'ඳූ',
-      'ß': 'රු', 'Í': 'රූ', '±': 'දැ', 'È': 'දි', '§': 'දී',
-      'á': 'ටි', 'à': 'ටී', 'ä': 'ඩි', 'ã': 'ඩී',
-      'ú': 'වි', 'ù': 'වී', 'ñ': 'මි', 'ó': 'මී',
-      'ì': 'බි', 'î': 'බී', 'ð': 'ජි', 'Ô': 'ජී',
-      'Ñ': 'චි', 'Ö': 'චී', '¿': 'ළු'
-    };
+      let out = '';
+      let i = 0;
+      while (i < s.length) {
+        let matched = null;
+        for (const key of MULTI_KEYS) {
+          if (s.startsWith(key, i)) { matched = key; break; }
+        }
+        if (matched) {
+          out += FM_KEY_MAP[matched];
+          i += matched.length;
+        } else {
+          const ch = s[i];
+          out += FM_KEY_MAP[ch] ?? ch;
+          i += 1;
+        }
+      }
+      return applyFmPostRules(out).replace(/[\u0D80-\u0DFF\u200C\u200D]/g, '');
+    }
 
-    const FM_MODS = {
-      'd': 'ා', 'e': 'ැ', 'E': 'ෑ', 's': 'ි', 'S': 'ී',
-      'q': 'ු', 'Q': 'ූ', 'D': 'ෘ', 'a': '්', 'x': 'ං', '#': 'ඃ'
-    };
+    const hasSinhala = (s) => /[\u0D80-\u0DFF\u200C\u200D]/.test(s);
 
-    const FM_VOWELS = [
-      ['wE', 'ඈ'], ['we', 'ඇ'], ['wd', 'ආ'], ['w', 'අ'],
-      ['W!', 'ඌ'], ['W', 'උ'], ['B', 'ඊ'], ['b', 'ඉ'],
-      ['ta', 'ඒ'], ['t', 'එ'], ['T!', 'ඖ'], ['´', 'ඕ'], ['T', 'ඔ'],
-      ['RR', 'ඎ'], ['R', 'ඍ']
+    const pagesStack = document.getElementById('pagesStack');
+    const editor = document.getElementById('editor');
+    const fontNameSelect = document.getElementById('fontNameSelect');
+    const fontBoxBtn = document.getElementById('fontBoxBtn');
+    const fontBoxLabel = document.getElementById('fontBoxLabel');
+    const fontListPopup = document.getElementById('fontListPopup');
+    let activePage = editor;
+    let activeTable = null;
+    let activeCell = null;
+    let savedSelectionRange = null;
+    let composing = false;
+    let fitOnePage = false;
+    let customFonts = [];
+    let pasteLock = false;
+    let isSyncingFlow = false;
+
+    const BUILTIN_FM_FONTS = [
+      { value: 'builtin:FMBindumathi', label: 'FMBindumathi', isFm: true },
+      { value: 'builtin:FMAbhaya', label: 'FM Abhaya', isFm: true }
+    ];
+    const BUILTIN_UNI_EN_FONTS = [
+      { value: 'uni:Noto Sans Sinhala', label: 'Noto Sans Sinhala (Unicode)', isFm: false },
+      { value: 'en:Times New Roman', label: 'Times New Roman', isFm: false },
+      { value: 'en:Arial', label: 'Arial', isFm: false },
+      { value: 'en:Calibri', label: 'Calibri', isFm: false }
     ];
 
-    function convertFmToUni(text) {
-      // Pre-normalize known legacy tokens before parsing
-      const normalizedInput = text
-        .replace(/ví,sõ\s*tÉ\s*tia\s*fyajf\.a/g, 'ඩබ්ලිව් එච් එස් හේවගේ')
-        .replace(/ví,sõ/g, 'ඩබ්ලිව් එච් එස්')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්\s*හේවගේ\s*ශී%ලංසිරෙ/g, 'ඩබ්ලිව්එච්එස් හේවගේ ශ්‍රීලංසිරෙ')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්\s*හේවගේ/g, 'ඩබ්ලිව්එච්එස් හේවගේ')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්/g, 'ඩබ්ලිව්එච්එස්')
-        .replace(/ශී%ලංසිරෙ/g, 'ශ්‍රීලංසිරෙ')
-        .replace(/ශී%ලයුපොහේබ/g, 'ශ්‍රීලයුපොහේබ')
-        .replace(/ආරඣෂක/g, 'ආරක්ෂක')
-        .replace(/විනයාරඣෂක/g, 'විනයාරක්ෂක');
+    function getAllRealFonts() {
+      const uploadedFm = customFonts
+        .filter(f => f.category === 'fm')
+        .map(f => ({ value: `fm:${f.id}`, label: f.name, isFm: true }));
+      const uploadedEn = customFonts
+        .filter(f => f.category !== 'fm')
+        .map(f => ({ value: `en:${f.id}`, label: f.name, isFm: false }));
+      return {
+        fm: [...BUILTIN_FM_FONTS, ...uploadedFm],
+        other: [...BUILTIN_UNI_EN_FONTS, ...uploadedEn]
+      };
+    }
 
-      let i = 0;
-      let out = '';
-      let rephaPending = false;
+    function getFontMeta(val) {
+      const { fm, other } = getAllRealFonts();
+      return [...fm, ...other].find(f => f.value === val) || BUILTIN_FM_FONTS[0];
+    }
 
-      while (i < normalizedInput.length) {
-        const ch = normalizedInput[i];
+    function getCursorFontValue() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return fontNameSelect.value;
+      const r = sel.getRangeAt(0);
+      if (!pagesStack.contains(r.commonAncestorContainer)) return fontNameSelect.value;
+      const baseEl = r.commonAncestorContainer.nodeType === 1
+        ? r.commonAncestorContainer
+        : r.commonAncestorContainer.parentElement;
+      const spanWithKey = baseEl?.closest('[data-font-key]');
+      if (spanWithKey) return spanWithKey.getAttribute('data-font-key');
+      const computed = baseEl ? getComputedStyle(baseEl).fontFamily.toLowerCase() : '';
+      if (computed.includes('times new roman')) return 'en:Times New Roman';
+      if (computed.includes('arial')) return 'en:Arial';
+      if (computed.includes('calibri')) return 'en:Calibri';
+      if (computed.includes('noto sans sinhala')) return 'uni:Noto Sans Sinhala';
+      if (computed.includes('fm abhaya') || computed.includes('fmabhaya')) return 'builtin:FMAbhaya';
+      return 'builtin:FMBindumathi';
+    }
 
-        if (ch === '¾') {
-          rephaPending = true;
-          i += 1;
-          continue;
+    function syncFontBoxToCursor() {
+      const val = getCursorFontValue();
+      const meta = getFontMeta(val);
+      fontNameSelect.value = meta.value;
+      fontBoxLabel.textContent = meta.label;
+    }
+
+    function isFmModeForCurrentCursor() {
+      const val = getCursorFontValue();
+      return getFontMeta(val).isFm;
+    }
+
+    function buildFontListPopup() {
+      const { fm, other } = getAllRealFonts();
+      const current = fontNameSelect.value;
+      let html = '<div class="font-group-label">Sinhala (FM)</div>';
+      fm.forEach(f => {
+        html += `<button type="button" class="font-list-item ${f.value === current ? 'selected' : ''}" data-font-val="${f.value}">${f.label}</button>`;
+      });
+      html += '<div class="font-group-label">Unicode / English</div>';
+      other.forEach(f => {
+        html += `<button type="button" class="font-list-item ${f.value === current ? 'selected' : ''}" data-font-val="${f.value}">${f.label}</button>`;
+      });
+      fontListPopup.innerHTML = html;
+      fontListPopup.querySelectorAll('.font-list-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fontNameSelect.value = btn.dataset.fontVal;
+          const meta = getFontMeta(btn.dataset.fontVal);
+          fontBoxLabel.textContent = meta.label;
+          fontListPopup.classList.remove('open');
+          applyFontFamilyChoice();
+        });
+      });
+    }
+
+    fontBoxBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      captureSelection();
+      buildFontListPopup();
+      const rect = fontBoxBtn.getBoundingClientRect();
+      fontListPopup.style.left = `${Math.min(window.innerWidth - 205, Math.max(6, rect.left))}px`;
+      fontListPopup.style.top = `${rect.bottom + 3}px`;
+      fontListPopup.classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#fontListPopup') && !e.target.closest('#fontBoxBtn')) {
+        fontListPopup.classList.remove('open');
+      }
+    });
+
+    function normalizePastedText(raw) {
+      const normalized = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      return isFmModeForCurrentCursor() ? convertUniToFm(normalized) : normalized;
+    }
+
+    function sanitizeAndFormatPastedHtml(rawHtml) {
+      const temp = document.createElement('div');
+      temp.innerHTML = rawHtml;
+      temp.querySelectorAll('script,style,meta,link,title,xml,o\\:p').forEach(el => {
+        if (el.tagName && el.tagName.toLowerCase() === 'o:p') {
+          el.replaceWith(document.createTextNode(' '));
+        } else {
+          el.remove();
         }
+      });
 
-        let kombu = '';
-        if (normalizedInput.startsWith('ff', i)) {
-          kombu = 'ෛ';
-          i += 2;
-        } else if (ch === 'f') {
-          if (normalizedInput.startsWith('ft', i)) {
-            out += (rephaPending ? 'ර්' : '') + 'ඓ';
-            rephaPending = false;
-            i += 2;
-            continue;
-          }
-          kombu = 'ෙ';
-          i += 1;
+      const activeVal = fontNameSelect.value;
+      const activeStack = getResolvedFontStack(activeVal);
+
+      if (isFmModeForCurrentCursor()) {
+        const walker = document.createTreeWalker(temp, NodeFilter.SHOW_TEXT);
+        let tn;
+        while ((tn = walker.nextNode())) {
+          if (hasSinhala(tn.nodeValue)) tn.nodeValue = convertUniToFm(tn.nodeValue);
         }
+      }
 
-        if (normalizedInput.startsWith('Y%S', i)) { out += (rephaPending ? 'ර්' : '') + 'ශ්‍රී'; rephaPending = false; i += 3; continue; }
-        if (normalizedInput.startsWith('Y%s', i)) { out += (rephaPending ? 'ර්' : '') + 'ශ්‍රි'; rephaPending = false; i += 3; continue; }
-        if (normalizedInput.startsWith('Y%', i))  { out += (rephaPending ? 'ර්' : '') + 'ශ්‍ර'; rephaPending = false; i += 2; continue; }
-
-        const sp = FM_SPECIAL_CONS[normalizedInput[i]];
-        if (sp) {
-          let base = sp;
-          i += 1;
-          if (kombu === 'ෙ') {
-            base = base.replace(/ද([ිීුූෘ])?$/, 'දෙ');
-          }
-          out += (rephaPending ? 'ර්' : '') + base;
-          rephaPending = false;
-          continue;
+      temp.querySelectorAll('*').forEach(el => {
+        const styleAttr = el.getAttribute('style') || '';
+        if (el.style && el.style.fontFamily) {
+          el.style.fontFamily = activeStack;
+          el.setAttribute('data-font-key', activeVal);
         }
+        if (/mso-tab-count\s*:\s*(\d+)/i.test(styleAttr)) {
+          const count = parseInt(styleAttr.match(/mso-tab-count\s*:\s*(\d+)/i)[1], 10) || 1;
+          el.textContent = '\t'.repeat(count);
+        }
+      });
 
-        const cur = normalizedInput[i];
-        if (FM_CONS[cur]) {
-          let base = FM_CONS[cur];
-          i += 1;
+      temp.querySelectorAll('table').forEach(t => {
+        const hasVisibleBorder = t.getAttribute('border') && t.getAttribute('border') !== '0';
+        t.className = hasVisibleBorder ? 'doc-table' : 'doc-table borderless';
+        t.style.width = '100%';
+        t.style.borderCollapse = 'collapse';
+      });
 
-          if (normalizedInput[i] === '%') { base += '්‍ර'; i += 1; }
-          else if (normalizedInput[i] === 'H') { base += '්‍ය'; i += 1; }
+      return temp.innerHTML;
+    }
 
-          let pillam = '';
-          if (kombu === 'ෙ') {
-            if (normalizedInput.startsWith('da', i)) { pillam = 'ෝ'; i += 2; }
-            else if (normalizedInput[i] === 'd') { pillam = 'ො'; i += 1; }
-            else if (normalizedInput[i] === '!') { pillam = 'ෞ'; i += 1; }
-            else if (normalizedInput[i] === 'a') { pillam = 'ේ'; i += 1; }
-            else { pillam = 'ෙ'; }
-          } else if (kombu === 'ෛ') {
-            pillam = 'ෛ';
+    function insertTextAtCaret(text) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(text);
+      range.insertNode(textNode);
+      const nextRange = document.createRange();
+      nextRange.setStart(textNode, textNode.length);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      savedSelectionRange = nextRange.cloneRange();
+    }
+
+    function scrubDomUnicode(root) {
+      if (!isFmModeForCurrentCursor()) return;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        const parentEl = n.parentElement;
+        const keyEl = parentEl?.closest('[data-font-key]');
+        if (keyEl && !getFontMeta(keyEl.getAttribute('data-font-key')).isFm) continue;
+        if (hasSinhala(n.nodeValue)) {
+          const converted = convertUniToFm(n.nodeValue);
+          if (converted !== n.nodeValue) n.nodeValue = converted;
+        }
+      }
+    }
+
+    /* Auto-create next Word page + Pull up content into empty bottom space */
+    let overflowCheckTimer = null;
+    function scheduleOverflowCheck() {
+      clearTimeout(overflowCheckTimer);
+      overflowCheckTimer = setTimeout(syncPagesFlow, 40);
+    }
+
+    function createExtraPage(pageNum) {
+      const p = document.createElement('div');
+      p.className = 'a4-page extra-page show-pnum';
+      p.contentEditable = 'true';
+      p.spellcheck = false;
+      p.style.width = editor.style.width || `${paperW.value}cm`;
+      p.style.minHeight = editor.style.minHeight || `${paperH.value}cm`;
+      p.style.height = editor.style.height || `${paperH.value}cm`;
+      p.style.padding = editor.style.padding || `${mTop.value}cm ${mRight.value}cm ${mBottom.value}cm ${mLeft.value}cm`;
+      p.style.fontFamily = editor.style.fontFamily;
+      p.style.fontSize = editor.style.fontSize || '11pt';
+      p.style.lineHeight = editor.style.lineHeight || '1.18';
+      if (editor.classList.contains('landscape')) p.classList.add('landscape');
+      if (editor.classList.contains('font-english')) p.classList.add('font-english');
+      p.innerHTML = `<div class="page-num-badge">${pageNum}</div>`;
+      bindPageEvents(p);
+      return p;
+    }
+
+    function getCleanContentNodes(pageEl) {
+      return Array.from(pageEl.childNodes).filter(n => {
+        if (n.nodeType === 1 && (
+          n.classList.contains('page-header-box') ||
+          n.classList.contains('page-footer-box') ||
+          n.classList.contains('page-num-badge') ||
+          n.classList.contains('draw-canvas')
+        )) return false;
+        return true;
+      });
+    }
+
+    function getPageInsertAnchor(pageEl) {
+      return pageEl.querySelector('.page-footer-box') || pageEl.querySelector('.page-num-badge') || null;
+    }
+
+    function pullUpNextPages() {
+      const maxH = editor.offsetHeight || Math.round(parseFloat(paperH.value || 29.7) * 37.795);
+      const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+
+      for (let i = 0; i < pages.length - 1; i++) {
+        const curr = pages[i];
+        const next = pages[i + 1];
+        const anchor = getPageInsertAnchor(curr);
+        let guard = 0;
+
+        while (guard < 200) {
+          guard++;
+          const nextNodes = getCleanContentNodes(next);
+          if (nextNodes.length === 0) break;
+
+          const first = nextNodes[0];
+          const prevHeight = curr.scrollHeight;
+
+          if (first.nodeType === 3 && first.nodeValue.includes('\n')) {
+            const nlIdx = first.nodeValue.indexOf('\n');
+            const chunk = first.nodeValue.slice(0, nlIdx + 1);
+            const rest = first.nodeValue.slice(nlIdx + 1);
+            const tempNode = document.createTextNode(chunk);
+            curr.insertBefore(tempNode, anchor);
+            if (curr.scrollHeight > maxH + 4) {
+              tempNode.remove();
+              break;
+            }
+            if (rest.length > 0) first.nodeValue = rest;
+            else first.remove();
           } else {
-            if (normalizedInput.startsWith('DD', i)) { pillam = 'ෲ'; i += 2; }
-            else if (normalizedInput[i] === '=') {
-              base = base.replace(/ක$/, 'කු').replace(/ග$/, 'ගු').replace(/ත$/, 'තු').replace(/න$/, 'නු').replace(/භ$/, 'භු').replace(/ශ$/, 'ශු');
-              i += 1;
-            } else if (normalizedInput[i] === '+') {
-              base = base.replace(/ක$/, 'කූ').replace(/ග$/, 'ගූ').replace(/ත$/, 'තූ').replace(/න$/, 'නූ').replace(/භ$/, 'භූ').replace(/ශ$/, 'ශූ');
-              i += 1;
-            } else {
-              while (i < normalizedInput.length && FM_MODS[normalizedInput[i]]) {
-                pillam += FM_MODS[normalizedInput[i]];
-                i += 1;
+            curr.insertBefore(first, anchor);
+            if (curr.scrollHeight > maxH + 4) {
+              next.insertBefore(first, next.firstChild);
+              break;
+            }
+          }
+          if (curr.scrollHeight === prevHeight && getCleanContentNodes(next).length === 0) break;
+        }
+      }
+    }
+
+    function syncPagesFlow() {
+      if (isSyncingFlow) return;
+      isSyncingFlow = true;
+      try {
+        if (fitOnePage) {
+          const anchor = getPageInsertAnchor(editor);
+          pagesStack.querySelectorAll('.extra-page').forEach(p => {
+            getCleanContentNodes(p).forEach(n => editor.insertBefore(n, anchor));
+            p.remove();
+          });
+          updatePageInfoStatus();
+          return;
+        }
+
+        const maxH = editor.offsetHeight || Math.round(parseFloat(paperH.value || 29.7) * 37.795);
+        let pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+
+        // 1. Push overflowing content down
+        for (let idx = 0; idx < pages.length; idx++) {
+          const curr = pages[idx];
+          if (curr.scrollHeight > maxH + 4) {
+            let next = pages[idx + 1];
+            if (!next) {
+              next = createExtraPage(idx + 2);
+              pagesStack.appendChild(next);
+              pages.push(next);
+            }
+            let guard = 0;
+            while (curr.scrollHeight > maxH + 4 && guard < 200) {
+              guard++;
+              const nodes = getCleanContentNodes(curr);
+              if (nodes.length === 0) break;
+              const last = nodes[nodes.length - 1];
+              if (nodes.length === 1 && last.nodeType === 3 && last.nodeValue.includes('\n')) {
+                const splitIdx = last.nodeValue.lastIndexOf('\n');
+                if (splitIdx <= 0) break;
+                const tail = last.nodeValue.slice(splitIdx);
+                last.nodeValue = last.nodeValue.slice(0, splitIdx);
+                next.insertBefore(document.createTextNode(tail), next.firstChild);
+              } else {
+                next.insertBefore(last, next.firstChild);
               }
             }
           }
-
-          out += (rephaPending ? 'ර්' : '') + base + pillam;
-          rephaPending = false;
-          continue;
         }
 
-        let vowelMatched = false;
-        for (const [fmV, uniV] of FM_VOWELS) {
-          if (normalizedInput.startsWith(fmV, i)) {
-            out += (rephaPending ? 'ර්' : '') + uniV;
-            rephaPending = false;
-            i += fmV.length;
-            vowelMatched = true;
+        // 2. Pull up content from next pages to fill empty bottom space
+        pullUpNextPages();
+
+        // 3. Remove empty trailing extra pages & update page numbers
+        pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+        for (let i = pages.length - 1; i >= 1; i--) {
+          const p = pages[i];
+          const hasContent = getCleanContentNodes(p).some(n =>
+            (n.textContent || '').replace(/\u200B/g, '').trim().length > 0 ||
+            (n.nodeType === 1 && n.querySelector('img,table'))
+          );
+          if (!hasContent) {
+            if (activePage === p) activePage = pages[i - 1];
+            p.remove();
+          } else {
             break;
           }
         }
-        if (vowelMatched) continue;
 
-        if (rephaPending) {
-          out += 'ර්';
-          rephaPending = false;
-        }
+        pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+        pages.forEach((p, i) => {
+          const badge = p.querySelector('.page-num-badge');
+          if (badge) badge.textContent = String(i + 1);
+        });
 
-        if (cur === "'") { out += '.'; i += 1; continue; }
-        if (cur === '"') { out += ','; i += 1; continue; }
-        if (cur === '@') { out += '?'; i += 1; continue; }
-
-        out += (kombu || '') + cur;
-        i += 1;
+        updatePageInfoStatus();
+      } finally {
+        isSyncingFlow = false;
       }
+    }
 
-      if (rephaPending) out += 'ර්';
+    function isCaretAtStartOfPage(pageEl) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return false;
+      const r = sel.getRangeAt(0);
+      const contentNodes = getCleanContentNodes(pageEl);
+      if (contentNodes.length === 0) return true;
+      const first = contentNodes[0];
+      const probe = document.createRange();
+      probe.setStart(first, 0);
+      probe.collapse(true);
+      try {
+        return r.compareBoundaryPoints(Range.START_TO_START, probe) <= 0;
+      } catch {
+        return false;
+      }
+    }
 
-      // FMBindumathi / FM Abhaya normalization & word fixes
-      out = out
-        .replace(/\^([^&]+)&/g, '($1)')
-        .replace(/\$/g, '/')
-        .replace(/x/g, 'ං')
-        .replace(/ï/g, 'ම්')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්\s*හේවගේ\s*ශී%ලංසිරෙ/g, 'ඩබ්ලිව්එච්එස් හේවගේ ශ්‍රීලංසිරෙ')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්\s*හේවගේ/g, 'ඩබ්ලිව්එච්එස් හේවගේ')
-        .replace(/ඩී\.එච්\.\s*එÉ\s*එස්/g, 'ඩබ්ලිව්එච්එස්')
-        .replace(/ශී%ලංසිරෙ/g, 'ශ්‍රීලංසිරෙ')
-        .replace(/ශී%ලයුපොහේබ/g, 'ශ්‍රීලයුපොහේබ')
-        .replace(/ආරඣෂක/g, 'ආරක්ෂක')
-        .replace(/ආරක්ධෂක/g, 'ආරක්ෂක')
-        .replace(/විනයාරඣෂක/g, 'විනයාරක්ෂක')
-        .replace(/රාජකාරැයේ/g, 'රාජකාරියේ')
-        .replace(/රාජකාරුයේ/g, 'රාජකාරියේ')
-        .replace(/ඩíඑÉ/g, 'ඩී.එච්.')
-        .replace(/ඩíලිõ/g, 'ඩී.එච්.')
-        .replace(/වලෙõ/g, 'වලවේ')
-        .replace(/ෙõ/g, 'වේ')
-        .replace(/õ/g, 'වේ')
-        .replace(/ලිÅත/g, 'ලිඛිත')
-        .replace(/Å/g, 'ඛි')
-        .replace(/ආබාêත/g, 'ආබාධ')
-        .replace(/ê/g, 'ධ')
-        .replace(/ආර්Óක/g, 'ආර්ථික')
-        .replace(/Ó/g, 'ථි')
-        .replace(/වැහාදි/g, 'වැහාලේ')
-        .replace(/කරැණු/g, 'කරුණු')
-        .replace(/රණවිරැවා/g, 'රණවිරුවා')
-        .replace(/දූරගේ/g, 'දුරගේ')
-        .replace(/පරුපාලන/g, 'පරිපාලන')
-        .replace(/විශ්‍රdම/g, 'විශ්‍රාම')
-        .replace(/ස`දහන්/g, 'සඳහන්')
-        .replace(/ස`දසි/g, 'සඳසි')
-        .replace(/පිළිබ`දව/g, 'පිළිබඳව')
-        .replace(/හැ`දූනුïපත/g, 'හැඳුනුම්පත')
-        .replace(/ගොනුෙõ/g, 'ගොනුවේ')
-        .replace(/වාර්තාෙõ/g, 'වාර්තාවේ')
-        .replace(/නිලධාරු/g, 'නිලධාරි')
-        .replace(/සහෝදරුය/g, 'සහෝදරිය')
-        .replace(/කිරූෙï/g, 'කිරීම')
-        .replace(/කිරූම/g, 'කිරීම')
-        .replace(/සිදූවීම/g, 'සිදුවීම')
-        .replace(/ඉල්¨ï/g, 'ඉල්ලීම්')
-        .replace(/පරුක්ෂණ/g, 'පරීක්ෂණ')
-        .replace(/වෛද්‍ය වාර්ථා/g, 'වෛද්‍ය වාර්තා')
-        .replace(/ක`බලා/g, 'රැකබලා');
+    function deleteLastUnitOfPage(pageEl) {
+      const nodes = getCleanContentNodes(pageEl);
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (n.nodeType === 3) {
+          const cleaned = n.nodeValue.replace(/\n+$/, '');
+          if (cleaned.length > 0) {
+            n.nodeValue = cleaned.slice(0, -1);
+            return true;
+          }
+          n.remove();
+        } else if (n.nodeType === 1) {
+          const txt = (n.textContent || '').replace(/\n+$/, '');
+          if (txt.length > 0) {
+            n.textContent = txt.slice(0, -1);
+            return true;
+          }
+          n.remove();
+        }
+      }
+      return false;
+    }
 
+    function updatePageInfoStatus() {
+      const total = pagesStack.querySelectorAll('.a4-page').length;
+      const idx = Math.max(1, Array.from(pagesStack.querySelectorAll('.a4-page')).indexOf(activePage) + 1);
+      document.getElementById('pageInfo').textContent = `${idx}/${total} • ${document.getElementById('paperSize').value} • ${Number(paperW.value).toFixed(2)} × ${Number(paperH.value).toFixed(2)} cm`;
+    }
+
+    function captureSelection() {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        if (pagesStack.contains(r.commonAncestorContainer)) {
+          savedSelectionRange = r.cloneRange();
+          const baseEl = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+          const p = baseEl?.closest('.a4-page');
+          if (p) activePage = p;
+          const cell = baseEl?.closest('td,th');
+          const tbl = baseEl?.closest('table.doc-table');
+          if (cell && tbl) {
+            pagesStack.querySelectorAll('table.doc-table.selected-table').forEach(t => t.classList.remove('selected-table'));
+            activeTable = tbl; activeCell = cell; tbl.classList.add('selected-table');
+          }
+          syncFontBoxToCursor();
+        }
+      }
+    }
+
+    function restoreSelection() {
+      if (!savedSelectionRange) return null;
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedSelectionRange);
+      return savedSelectionRange;
+    }
+
+    function applyStyleToSelection(styleObj) {
+      const r = restoreSelection();
+      if (!r || r.collapsed) { activePage.focus(); return; }
+      const frag = r.extractContents();
+      const wrap = document.createElement('span');
+      Object.assign(wrap.style, styleObj);
+      wrap.appendChild(frag);
+      r.insertNode(wrap);
+      savedSelectionRange = r.cloneRange();
+    }
+
+    function bindPageEvents(pageEl) {
+      pageEl.addEventListener('pointerdown', () => { activePage = pageEl; });
+      pageEl.addEventListener('focusin', () => { activePage = pageEl; captureSelection(); });
+      pageEl.addEventListener('mouseup', captureSelection);
+      pageEl.addEventListener('keyup', captureSelection);
+
+      pageEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && isCaretAtStartOfPage(pageEl)) {
+          const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+          const idx = pages.indexOf(pageEl);
+          if (idx > 0) {
+            e.preventDefault();
+            const prevPage = pages[idx - 1];
+            deleteLastUnitOfPage(prevPage);
+            syncPagesFlow();
+            prevPage.focus();
+          }
+        }
+      });
+
+      pageEl.addEventListener('beforeinput', (e) => {
+        if (!isFmModeForCurrentCursor() || composing || e.isComposing) return;
+        if (e.inputType === 'insertText' && e.data === ' ') {
+          e.preventDefault();
+          insertTextAtCaret(' ');
+          scheduleOverflowCheck();
+          return;
+        }
+        if ((e.inputType === 'insertText' || e.inputType === 'insertFromComposition') && e.data && hasSinhala(e.data)) {
+          e.preventDefault();
+          insertTextAtCaret(convertUniToFm(e.data));
+          scheduleOverflowCheck();
+        }
+      });
+
+      pageEl.addEventListener('compositionstart', () => composing = true);
+      pageEl.addEventListener('compositionend', () => {
+        composing = false;
+        scrubDomUnicode(pageEl);
+        captureSelection();
+        scheduleOverflowCheck();
+      });
+      pageEl.addEventListener('input', (e) => {
+        if (composing) return;
+        scrubDomUnicode(pageEl);
+        captureSelection();
+        scheduleOverflowCheck();
+      });
+
+      pageEl.addEventListener('paste', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (pasteLock) return;
+        pasteLock = true;
+        setTimeout(() => { pasteLock = false; }, 250);
+
+        const cd = e.clipboardData || window.clipboardData;
+        const html = cd.getData('text/html');
+        const txt = cd.getData('text/plain');
+
+        if (html && /<(table|p|div|span|tr|td|b|strong|i|u)/i.test(html)) {
+          const formattedHtml = sanitizeAndFormatPastedHtml(html);
+          document.execCommand('insertHTML', false, formattedHtml);
+        } else {
+          insertTextAtCaret(normalizePastedText(txt || ''));
+        }
+        scrubDomUnicode(pageEl);
+        captureSelection();
+        scheduleOverflowCheck();
+      });
+    }
+    bindPageEvents(editor);
+    document.addEventListener('selectionchange', captureSelection);
+
+    // Font loading (IndexedDB)
+    const customFontsStyle = document.getElementById('customFontsStyle');
+
+    function openDb() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('FmWordMultiFontDB', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('fonts', { keyPath: 'id' });
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function loadAllStoredFonts() {
+      const db = await openDb();
+      return new Promise(res => {
+        const req = db.transaction('fonts', 'readonly').objectStore('fonts').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+    }
+    async function saveStoredFont(fontObj) {
+      const db = await openDb();
+      return new Promise(res => {
+        const tx = db.transaction('fonts', 'readwrite');
+        tx.objectStore('fonts').put(fontObj);
+        tx.oncomplete = () => res();
+      });
+    }
+    function renderCustomFonts() {
+      customFontsStyle.textContent = customFonts.map(f => `@font-face { font-family: '${f.id}'; src: url('${f.dataUrl}'); font-display: swap; }`).join('\n');
+      document.getElementById('loadedFontsList').innerHTML = customFonts.length
+        ? customFonts.map(f => `<div class="sheet-row"><span>${f.name} (${f.category === 'fm' ? 'FM' : 'Unicode/EN'})</span></div>`).join('')
+        : '<div class="sheet-row"><span>No custom fonts loaded</span></div>';
+    }
+    function handleFontUpload(files, category) {
+      Array.from(files || []).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const id = `CustomFont_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const fontObj = { id, name: file.name.replace(/\.[^/.]+$/, ''), category, dataUrl: reader.result };
+          await saveStoredFont(fontObj);
+          customFonts.push(fontObj);
+          renderCustomFonts();
+          const val = `${category}:${id}`;
+          fontNameSelect.value = val;
+          fontBoxLabel.textContent = fontObj.name;
+          applyFontFamilyChoice();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    document.getElementById('fontFileSinhala').addEventListener('change', e => { handleFontUpload(e.target.files, 'fm'); e.target.value = ''; });
+    document.getElementById('fontFileEnglish').addEventListener('change', e => { handleFontUpload(e.target.files, 'en'); e.target.value = ''; });
+
+    function getResolvedFontStack(val) {
+      if (val === 'builtin:FMBindumathi') return "'OutputFont', 'FMBindumathi', 'FM Bindumathi', 'FM Abhaya', sans-serif";
+      if (val === 'builtin:FMAbhaya') return "'FM Abhaya', 'FMAbhaya', 'OutputFont', sans-serif";
+      if (val === 'uni:Noto Sans Sinhala') return "'Noto Sans Sinhala', Arial, sans-serif";
+      if (val.startsWith('fm:')) return `'${val.slice(3)}', 'OutputFont', 'FMBindumathi', sans-serif`;
+      if (val.startsWith('en:')) return `'${val.slice(3)}', 'Times New Roman', Arial, sans-serif`;
+      return "'OutputFont', sans-serif";
+    }
+    function applyFontFamilyChoice() {
+      const val = fontNameSelect.value;
+      const meta = getFontMeta(val);
+      const stack = getResolvedFontStack(val);
+      fontBoxLabel.textContent = meta.label;
+
+      const r = restoreSelection();
+      if (r && pagesStack.contains(r.commonAncestorContainer)) {
+        if (!r.collapsed) {
+          const frag = r.extractContents();
+          const wrap = document.createElement('span');
+          wrap.style.fontFamily = stack;
+          wrap.setAttribute('data-font-key', val);
+          wrap.appendChild(frag);
+          r.insertNode(wrap);
+          const nr = document.createRange();
+          nr.selectNodeContents(wrap);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(nr);
+          savedSelectionRange = nr.cloneRange();
+        } else {
+          const wrap = document.createElement('span');
+          wrap.style.fontFamily = stack;
+          wrap.setAttribute('data-font-key', val);
+          const zw = document.createTextNode('\u200B');
+          wrap.appendChild(zw);
+          r.insertNode(wrap);
+          const nr = document.createRange();
+          nr.setStart(zw, 1);
+          nr.collapse(true);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(nr);
+          savedSelectionRange = nr.cloneRange();
+        }
+      } else {
+        pagesStack.querySelectorAll('.a4-page').forEach(p => {
+          p.style.fontFamily = stack;
+          p.classList.toggle('font-english', !meta.isFm);
+        });
+      }
+      document.getElementById('statusText').textContent = meta.isFm
+        ? `${meta.label} (FM Mode)`
+        : `${meta.label} (No FM Conversion)`;
+      scheduleOverflowCheck();
+    }
+
+    // Tabs & Ribbon
+    const tabBtn = document.getElementById('tabBtn');
+    const tabMenu = document.getElementById('tabMenu');
+    tabBtn.addEventListener('click', () => tabMenu.classList.toggle('open'));
+    document.addEventListener('click', e => { if (!e.target.closest('.topbar-left')) tabMenu.classList.remove('open'); });
+    document.querySelectorAll('#tabMenu button').forEach(b => b.addEventListener('click', () => {
+      const name = b.dataset.tab;
+      tabBtn.textContent = `${name[0].toUpperCase() + name.slice(1)} ▾`;
+      document.querySelectorAll('#tabMenu button').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
+      document.querySelectorAll('.rib-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`panel-${name}`).classList.add('active');
+      tabMenu.classList.remove('open');
+    }));
+
+    document.querySelectorAll('[data-cmd]').forEach(btn => btn.addEventListener('click', () => {
+      restoreSelection(); activePage.focus(); document.execCommand(btn.dataset.cmd, false, null); captureSelection();
+    }));
+
+    const SIZE_PT_MAP = { '2': '9.5pt', '3': '11pt', '4': '12pt', '5': '14pt', '6': '18pt' };
+    document.getElementById('fontSizeSelect').addEventListener('change', e => {
+      const pt = SIZE_PT_MAP[e.target.value] || '11pt';
+      if (savedSelectionRange && !savedSelectionRange.collapsed) applyStyleToSelection({ fontSize: pt });
+      else pagesStack.querySelectorAll('.a4-page').forEach(p => p.style.fontSize = pt);
+      scheduleOverflowCheck();
+    });
+    document.getElementById('btnFontGrow').addEventListener('click', () => {
+      const s = document.getElementById('fontSizeSelect'); s.value = String(Math.min(6, Number(s.value) + 1)); s.dispatchEvent(new Event('change'));
+    });
+    document.getElementById('btnFontShrink').addEventListener('click', () => {
+      const s = document.getElementById('fontSizeSelect'); s.value = String(Math.max(2, Number(s.value) - 1)); s.dispatchEvent(new Event('change'));
+    });
+    document.getElementById('btnTextColor').addEventListener('click', () => applyStyleToSelection({ color: document.getElementById('textColor').value }));
+    document.getElementById('btnHighlight').addEventListener('click', () => applyStyleToSelection({ backgroundColor: document.getElementById('highlightColor').value }));
+    document.getElementById('lineSpacingSelect').addEventListener('change', e => {
+      pagesStack.querySelectorAll('.a4-page').forEach(p => p.style.lineHeight = e.target.value);
+      scheduleOverflowCheck();
+    });
+    document.getElementById('btnNoSpacing').addEventListener('click', () => {
+      pagesStack.querySelectorAll('.a4-page').forEach(p => p.style.lineHeight = '1.05');
+      scheduleOverflowCheck();
+    });
+
+    function toggleOnePageLock() {
+      fitOnePage = !fitOnePage;
+      editor.classList.toggle('fit-one-page', fitOnePage);
+      document.getElementById('statusText').textContent = fitOnePage ? 'Locked to 1 Word Page' : 'Multi-page Flow';
+      syncPagesFlow();
+    }
+    document.getElementById('btnFit1Page').addEventListener('click', toggleOnePageLock);
+    document.getElementById('toggleFitOnePage').addEventListener('click', toggleOnePageLock);
+
+    // Paste / Copy / Clear / Undo / Redo
+    document.getElementById('btnPaste').addEventListener('click', async () => {
+      if (pasteLock) return;
+      pasteLock = true;
+      setTimeout(() => { pasteLock = false; }, 250);
+      restoreSelection(); activePage.focus();
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            if (item.types.includes('text/html')) {
+              const blob = await item.getType('text/html');
+              const html = await blob.text();
+              document.execCommand('insertHTML', false, sanitizeAndFormatPastedHtml(html));
+              scrubDomUnicode(activePage);
+              captureSelection();
+              scheduleOverflowCheck();
+              return;
+            }
+          }
+        }
+        const t = await navigator.clipboard.readText();
+        insertTextAtCaret(normalizePastedText(t));
+        scheduleOverflowCheck();
+      } catch { alert('Use keyboard Paste'); }
+    });
+    document.getElementById('btnCopy').addEventListener('click', () => { restoreSelection(); document.execCommand('copy'); });
+    document.getElementById('btnCut').addEventListener('click', () => { restoreSelection(); document.execCommand('cut'); scheduleOverflowCheck(); });
+    document.getElementById('btnClearFmt').addEventListener('click', () => { restoreSelection(); document.execCommand('removeFormat', false, null); });
+    document.getElementById('btnClear').addEventListener('click', () => {
+      if (confirm('Clear page?')) {
+        pagesStack.querySelectorAll('.extra-page').forEach(p => p.remove());
+        editor.innerHTML = `<div class="page-header-box" contenteditable="true">Header</div><div class="page-footer-box" contenteditable="true">Footer</div><div class="page-num-badge">1</div>`;
+        updatePageInfoStatus();
+      }
+    });
+    document.getElementById('btnUndo').addEventListener('click', () => { document.execCommand('undo'); scheduleOverflowCheck(); });
+    document.getElementById('btnRedo').addEventListener('click', () => { document.execCommand('redo'); scheduleOverflowCheck(); });
+
+    // Table controls
+    document.getElementById('tblStyleToggle').addEventListener('click', () => {
+      const tbl = activeTable || editor.querySelector('table.doc-table');
+      if (tbl) tbl.classList.toggle('borderless');
+    });
+    document.getElementById('tblAddRow').addEventListener('click', () => {
+      const tbl = activeTable || editor.querySelector('table.doc-table');
+      if (!tbl) return;
+      const cols = tbl.rows[0]?.cells.length || 2;
+      const tr = tbl.insertRow(-1);
+      for (let i = 0; i < cols; i++) tr.insertCell(-1).innerHTML = '<br>';
+      scheduleOverflowCheck();
+    });
+    document.getElementById('tblDelRow').addEventListener('click', () => {
+      const tbl = activeTable || editor.querySelector('table.doc-table');
+      if (tbl && tbl.rows.length > 1) tbl.deleteRow(-1);
+      scheduleOverflowCheck();
+    });
+
+    // Page Setup Sheet
+    const sheet = document.getElementById('pageSetupSheet');
+    const fontSheet = document.getElementById('fontManagerSheet');
+    document.getElementById('openPageSetup').addEventListener('click', () => sheet.classList.add('open'));
+    document.getElementById('closePageSetup').addEventListener('click', () => sheet.classList.remove('open'));
+    document.getElementById('openFontManager').addEventListener('click', () => fontSheet.classList.add('open'));
+    document.getElementById('closeFontManager').addEventListener('click', () => fontSheet.classList.remove('open'));
+
+    const paperW = document.getElementById('paperW'), paperH = document.getElementById('paperH');
+    const mTop = document.getElementById('mTop'), mLeft = document.getElementById('mLeft'), mRight = document.getElementById('mRight'), mBottom = document.getElementById('mBottom');
+    function applyPageSetup() {
+      pagesStack.querySelectorAll('.a4-page').forEach(p => {
+        p.style.width = `${paperW.value}cm`;
+        p.style.minHeight = `${paperH.value}cm`;
+        p.style.height = `${paperH.value}cm`;
+        p.style.padding = `${mTop.value}cm ${mRight.value}cm ${mBottom.value}cm ${mLeft.value}cm`;
+      });
+      scheduleOverflowCheck();
+    }
+    [paperW, paperH, mTop, mLeft, mRight, mBottom].forEach(el => el.addEventListener('input', applyPageSetup));
+
+    // Zoom
+    let zoom = 1;
+    const zoomStage = document.getElementById('zoomStage'), zoomLabel = document.getElementById('zoomLabel'), workspace = document.getElementById('workspace');
+    function setZoom(z) { zoom = Math.min(1.6, Math.max(0.35, Number(z.toFixed(2)))); zoomStage.style.transform = `scale(${zoom})`; zoomLabel.textContent = `${Math.round(zoom * 100)}%`; }
+    document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoom + 0.1));
+    document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1));
+    document.getElementById('zoomFit').addEventListener('click', () => setZoom(Math.min(1, (workspace.clientWidth - 24) / (editor.offsetWidth || 794))));
+
+    // Save / Print / Export (Clean Word RTF — no HTML code shown in OfficeSuite/Word)
+    const SAVE_KEY = 'fm_word_1page_lock_v1';
+    function getCombinedPagesHtml() {
+      const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+      return pages.map((p, idx) => {
+        const c = p.cloneNode(true);
+        c.querySelectorAll('.page-header-box,.page-footer-box,.page-num-badge,.draw-canvas').forEach(el => el.remove());
+        const breakTag = idx < pages.length - 1 ? '<br clear="all" style="page-break-before:always" />' : '';
+        return c.innerHTML + breakTag;
+      }).join('');
+    }
+
+    function saveDraft() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      document.getElementById('statusText').textContent = 'Saved';
+    }
+    document.getElementById('btnSave').addEventListener('click', saveDraft);
+    document.getElementById('btnPrint').addEventListener('click', () => { saveDraft(); window.print(); });
+    document.getElementById('btnExportPdf').addEventListener('click', () => { saveDraft(); window.print(); });
+
+    function escapeRtfText(str) {
+      let out = '';
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code === 0x09) out += '\\tab ';
+        else if (code === 0x0A) out += '\\line ';
+        else if (code === 0x5C) out += '\\\\';
+        else if (code === 0x7B) out += '\\{';
+        else if (code === 0x7D) out += '\\}';
+        else if (code >= 0x20 && code <= 0x7E) out += str[i];
+        else if (code >= 0x80) out += `\\u${code}?`;
+      }
       return out;
     }
 
-    // ==========================================
-    // 3. UI & EVENT LISTENERS
-    // ==========================================
-    let mode = 'uni2fm';
-    const inputEl = document.getElementById('input');
-    const outputEl = document.getElementById('output');
-    const inputLabel = document.getElementById('inputLabel');
-    const outputLabel = document.getElementById('outputLabel');
-    const btnUni = document.getElementById('modeUniToFm');
-    const btnFm = document.getElementById('modeFmToUni');
-
-    function setMode(nextMode) {
-      mode = nextMode;
-      btnUni.classList.toggle('active', mode === 'uni2fm');
-      btnFm.classList.toggle('active', mode === 'fm2uni');
-
-      if (mode === 'uni2fm') {
-        inputLabel.textContent = 'Sinhala Unicode (Type / Paste)';
-        outputLabel.textContent = 'FM Abhaya Output';
-        inputEl.placeholder = 'මෙහි සිංහල Unicode ටයිප් කරන්න...';
-        outputEl.placeholder = 'w wd we wE b B';
-        inputEl.classList.remove('fm-font');
-        outputEl.classList.add('fm-font');
-      } else {
-        inputLabel.textContent = 'FM Abhaya / Bindumathi Input (Paste)';
-        outputLabel.textContent = 'Sinhala Unicode Output';
-        inputEl.placeholder = 'FM / Bindumathi අකුරු මෙහි Paste කරන්න...';
-        outputEl.placeholder = 'සිංහල';
-        inputEl.classList.add('fm-font');
-        outputEl.classList.remove('fm-font');
+    function nodeToRtf(node, fontIdx, fontSizeHalfPt) {
+      if (node.nodeType === 3) {
+        return escapeRtfText(node.nodeValue.replace(/\u200B/g, ''));
       }
-      runConvert();
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toLowerCase();
+      if (node.classList && (
+        node.classList.contains('page-header-box') ||
+        node.classList.contains('page-footer-box') ||
+        node.classList.contains('page-num-badge') ||
+        node.classList.contains('draw-canvas')
+      )) return '';
+
+      if (tag === 'br') {
+        if (node.style && node.style.pageBreakBefore === 'always') return '\\page ';
+        return '\\line ';
+      }
+
+      if (tag === 'table') {
+        const noBorder = node.classList.contains('borderless');
+        const brdr = noBorder ? '' : '\\clbrdrt\\brdrs\\brdrw10\\clbrdrl\\brdrs\\brdrw10\\clbrdrb\\brdrs\\brdrw10\\clbrdrr\\brdrs\\brdrw10';
+        let rowsRtf = '';
+        Array.from(node.rows || []).forEach(tr => {
+          const cells = Array.from(tr.cells || []);
+          const colCount = Math.max(1, cells.length);
+          const totalTwips = Math.round((parseFloat(paperW.value || 21) - parseFloat(mLeft.value || 1.9) - parseFloat(mRight.value || 1.27)) * 566.929);
+          const cellWidth = Math.round(totalTwips / colCount);
+          let cellDefs = '';
+          let cellBody = '';
+          cells.forEach((td, idx) => {
+            cellDefs += `${brdr}\\cellx${cellWidth * (idx + 1)}`;
+            const inner = Array.from(td.childNodes).map(c => nodeToRtf(c, fontIdx, fontSizeHalfPt)).join('');
+            cellBody += `\\pard\\intbl\\f${fontIdx}\\fs${fontSizeHalfPt} ${inner}\\cell `;
+          });
+          rowsRtf += `\\trowd\\trgaph70${cellDefs}${cellBody}\\row `;
+        });
+        return rowsRtf;
+      }
+
+      let childFontIdx = fontIdx;
+      const key = node.getAttribute('data-font-key');
+      if (key) {
+        const meta = getFontMeta(key);
+        if (meta.label.toLowerCase().includes('abhaya')) childFontIdx = 1;
+        else if (!meta.isFm) childFontIdx = 2;
+        else childFontIdx = 0;
+      }
+
+      const inner = Array.from(node.childNodes).map(c => nodeToRtf(c, childFontIdx, fontSizeHalfPt)).join('');
+      let prefix = '';
+      let suffix = '';
+      if (tag === 'b' || tag === 'strong') { prefix += '\\b '; suffix = '\\b0 ' + suffix; }
+      if (tag === 'i' || tag === 'em') { prefix += '\\i '; suffix = '\\i0 ' + suffix; }
+      if (tag === 'u') { prefix += '\\ul '; suffix = '\\ul0 ' + suffix; }
+      if (tag === 'p' || tag === 'div') {
+        const align = (node.style && node.style.textAlign) || '';
+        const q = align === 'center' ? '\\qc' : align === 'right' ? '\\qr' : align === 'justify' ? '\\qj' : '\\ql';
+        prefix = `\\pard${q}\\f${childFontIdx}\\fs${fontSizeHalfPt} ` + prefix;
+        suffix = suffix + '\\par ';
+      } else if (key) {
+        prefix = `{\\f${childFontIdx} ` + prefix;
+        suffix = suffix + '}';
+      }
+      return prefix + inner + suffix;
     }
 
-    function runConvert() {
-      const val = inputEl.value;
-      outputEl.value = mode === 'uni2fm' ? convertUniToFm(val) : convertFmToUni(val);
-    }
+    document.getElementById('btnExportDoc').addEventListener('click', () => {
+      const cmToTwips = (cm) => Math.round(parseFloat(cm || 0) * 566.929);
+      const pw = cmToTwips(paperW.value || 21);
+      const ph = cmToTwips(paperH.value || 29.7);
+      const ml = cmToTwips(mLeft.value || 1.9);
+      const mr = cmToTwips(mRight.value || 1.27);
+      const mt = cmToTwips(mTop.value || 1.27);
+      const mb = cmToTwips(mBottom.value || 1.27);
 
-    btnUni.addEventListener('click', () => setMode('uni2fm'));
-    btnFm.addEventListener('click', () => setMode('fm2uni'));
-    inputEl.addEventListener('input', runConvert);
-    document.getElementById('convertButton').addEventListener('click', runConvert);
+      const ptVal = parseFloat((editor.style.fontSize || '11pt').replace('pt', '')) || 11;
+      const fsHalfPt = Math.round(ptVal * 2);
+      const activeMeta = getFontMeta(fontNameSelect.value);
+      const primaryFont = activeMeta.label.replace(/[{}]/g, '');
 
-    document.getElementById('copyButton').addEventListener('click', async () => {
-      if (!outputEl.value) return;
-      try {
-        await navigator.clipboard.writeText(outputEl.value);
-      } catch {
-        outputEl.select();
-        document.execCommand('copy');
+      const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+      const bodyRtf = pages.map((p, idx) => {
+        const pageContent = Array.from(p.childNodes).map(n => nodeToRtf(n, 0, fsHalfPt)).join('');
+        return pageContent + (idx < pages.length - 1 ? '\\page ' : '');
+      }).join('');
+
+      const rtf = `{\\rtf1\\ansi\\ansicpg1252\\deff0` +
+        `{\\fonttbl{\\f0\\fnil ${primaryFont};}{\\f1\\fnil FM Abhaya;}{\\f2\\froman Times New Roman;}}` +
+        `\\paperw${pw}\\paperh${ph}\\margl${ml}\\margr${mr}\\margt${mt}\\margb${mb}` +
+        `\\pard\\f0\\fs${fsHalfPt} ${bodyRtf}}`;
+
+      const blob = new Blob([rtf], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `FM-Document-${Date.now()}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 2000);
+      document.getElementById('statusText').textContent = 'Downloaded Word (.doc)';
+    });
+
+    (async function init() {
+      customFonts = await loadAllStoredFonts();
+      renderCustomFonts();
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        try {
+          const d = JSON.parse(raw);
+          editor.innerHTML = `<div class="page-header-box" contenteditable="true">Header</div>${d.html || ''}<div class="page-footer-box" contenteditable="true">Footer</div><div class="page-num-badge">1</div>`;
+          if (d.fontName) fontNameSelect.value = d.fontName;
+        } catch {}
       }
-      alert('Text copied to clipboard!');
-    });
-
-    document.getElementById('clearButton').addEventListener('click', () => {
-      inputEl.value = '';
-      outputEl.value = '';
-      inputEl.focus();
-    });
-
-    const themeSwitch = document.getElementById('checkbox');
-    const savedTheme = localStorage.getItem('theme') === 'dark';
-    themeSwitch.checked = savedTheme;
-    document.body.classList.toggle('dark-theme', savedTheme);
-
-    themeSwitch.addEventListener('change', function () {
-      document.body.classList.toggle('dark-theme', this.checked);
-      localStorage.setItem('theme', this.checked ? 'dark' : 'light');
-    });
+      editor.classList.toggle('fit-one-page', fitOnePage);
+      const meta = getFontMeta(fontNameSelect.value);
+      fontBoxLabel.textContent = meta.label;
+      editor.style.fontFamily = getResolvedFontStack(fontNameSelect.value);
+      editor.classList.toggle('font-english', !meta.isFm);
+      applyPageSetup();
+    })();
   </script>
 </body>
 </html>
