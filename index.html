@@ -251,6 +251,7 @@
       font-kerning: none;
       user-select: text;
       position: relative;
+      contain: layout style;
     }
 
     .a4-page p, .a4-page div {
@@ -376,8 +377,6 @@
     .orient-box { display: flex; gap: 8px; }
     .orient-btn { width: 34px; height: 26px; border-radius: 4px; border: 1px solid #52525b; background: #27272a; color: #fff; cursor: pointer; }
     .orient-btn.active { border-color: #60a5fa; background: #1e3a8a; }
-    .stepper { display: inline-flex; align-items: center; gap: 6px; }
-    .step-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #71717a; background: transparent; color: #fff; cursor: pointer; }
 
     .statusbar {
       height: 20px;
@@ -418,7 +417,7 @@
     </div>
     <div class="topbar-right">
       <button id="btnFit1Page" class="icon-btn" type="button" title="Fit to 1 Word Page">1P</button>
-      <button id="btnSave" class="icon-btn" type="button" title="Save">💾</button>
+      <button id="btnSave" class="icon-btn" type="button" title="Save & Download Word (.docx)">💾</button>
       <button id="btnUndo" class="icon-btn" type="button" title="Undo">↩</button>
       <button id="btnRedo" class="icon-btn" type="button" title="Redo">↪</button>
       <button id="btnPrint" class="icon-btn" type="button" title="Print / PDF">🖨</button>
@@ -533,7 +532,6 @@
         <label class="rib-label" for="fontFileEnglish">+ English / Unicode Font<input id="fontFileEnglish" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden /></label>
         <button id="openFontManager" class="rib-btn" type="button">Fonts List</button>
         <button id="btnExportPdf" class="rib-btn" type="button" style="background:#1d4ed8;color:#fff;border-color:#1d4ed8;">Save PDF</button>
-        <button id="btnExportDoc" class="rib-btn green" type="button">Save Word (.doc)</button>
       </div>
     </div>
   </div>
@@ -543,7 +541,7 @@
   <div id="workspace" class="workspace">
     <div id="zoomStage" class="zoom-stage">
       <div id="pagesStack" class="pages-stack">
-        <div id="editor" class="a4-page show-pnum" contenteditable="true" spellcheck="false">
+        <div id="editor" class="a4-page" contenteditable="true" spellcheck="false">
           <div class="page-header-box" contenteditable="true">Header</div>
           <div class="page-footer-box" contenteditable="true">Footer</div>
           <div class="page-num-badge">1</div>
@@ -632,7 +630,7 @@
       'ත': ';', 'තා': ';d', 'තැ': ';e', 'තෑ': ';E', 'ති': ';s', 'තී': ';S',
       'තු': ';=', 'තූ': ';+', 'තෙ': 'f;', 'තේ': 'f;a', 'තො': 'f;d', 'තෝ': 'f;da',
       'තෞ': 'f;!', 'ත්': ';a', 'තං': ';x', 'තඃ': ';#',
-      'ථ': ':', 'ථී': 'Ò', 'ථෙ': 'f(', 'ථේ': 'f(a', 'ථො': 'f(d', 'ථෝ': 'f(da',
+      'ථ': '(', 'ථී': 'Ò', 'ථෙ': 'f(', 'ථේ': 'f(a', 'ථො': 'f(d', 'ථෝ': 'f(da',
       'ද': 'o', 'දා': 'od', 'දැ': 'oe', 'දෑ': 'oE', 'දි': 'È', 'දී': '§',
       'දු': 'ÿ', 'දූ': '¥', 'දෙ': 'fo', 'දේ': 'foa', 'දො': 'fod', 'දෝ': 'foda',
       'දෞ': 'fo!', 'ද්': 'oa', 'දං': 'ox', 'දඃ': 'o#',
@@ -700,7 +698,15 @@
     }
 
     function convertUniToFm(text) {
-      let s = text
+      if (!text || !hasSinhala(text)) return text;
+      const placeholders = [];
+      const protectedText = String(text).replace(/:/g, () => {
+        const token = `\uE000${placeholders.length}\uE001`;
+        placeholders.push(':');
+        return token;
+      });
+
+      let s = protectedText
         .replace(/([ක-ෆ])\u0DCA\u200Dර/g, '$1%')
         .replace(/([ක-ෆ])\u0DCA\u200Dය/g, '$1H')
         .replace(/ර්\u200D?([ක-ෆ])/g, '¾$1')
@@ -722,7 +728,9 @@
           i += 1;
         }
       }
-      return applyFmPostRules(out).replace(/[\u0D80-\u0DFF\u200C\u200D]/g, '');
+
+      const result = applyFmPostRules(out).replace(/[\u0D80-\u0DFF\u200C\u200D]/g, '');
+      return result.replace(/\uE000(\d+)\uE001/g, (_, idx) => placeholders[Number(idx)] ?? ':');
     }
 
     const hasSinhala = (s) => /[\u0D80-\u0DFF\u200C\u200D]/.test(s);
@@ -741,7 +749,6 @@
     let fitOnePage = false;
     let customFonts = [];
     let pasteLock = false;
-    let isSyncingFlow = false;
 
     const BUILTIN_FM_FONTS = [
       { value: 'builtin:FMBindumathi', label: 'FMBindumathi', isFm: true },
@@ -907,40 +914,58 @@
 
     function scrubDomUnicode(root) {
       if (!isFmModeForCurrentCursor()) return;
+      const text = root.textContent || '';
+      if (!hasSinhala(text)) return;
+
+      const sel = window.getSelection();
+      const activeRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
+      const anchorNode = activeRange ? activeRange.startContainer : null;
+      const anchorOffset = activeRange ? activeRange.startOffset : 0;
+
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = walker.nextNode())) {
+        if (!hasSinhala(n.nodeValue)) continue;
         const parentEl = n.parentElement;
         const keyEl = parentEl?.closest('[data-font-key]');
         if (keyEl && !getFontMeta(keyEl.getAttribute('data-font-key')).isFm) continue;
-        if (hasSinhala(n.nodeValue)) {
-          const converted = convertUniToFm(n.nodeValue);
-          if (converted !== n.nodeValue) n.nodeValue = converted;
+        const converted = convertUniToFm(n.nodeValue);
+        if (converted !== n.nodeValue) {
+          n.nodeValue = converted;
+          if (n === anchorNode && sel) {
+            const nr = document.createRange();
+            const safePos = Math.min(n.nodeValue.length, Math.max(anchorOffset, n.nodeValue.length));
+            nr.setStart(n, safePos);
+            nr.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nr);
+            savedSelectionRange = nr.cloneRange();
+          }
         }
       }
     }
 
-    /* Auto-create next Word page + Pull up content into empty bottom space */
     let overflowCheckTimer = null;
     function scheduleOverflowCheck() {
       clearTimeout(overflowCheckTimer);
-      overflowCheckTimer = setTimeout(syncPagesFlow, 40);
+      overflowCheckTimer = setTimeout(syncPagesFlow, 220);
     }
 
     function createExtraPage(pageNum) {
       const p = document.createElement('div');
-      p.className = 'a4-page extra-page show-pnum';
+      p.className = 'a4-page extra-page';
       p.contentEditable = 'true';
       p.spellcheck = false;
       p.style.width = editor.style.width || `${paperW.value}cm`;
       p.style.minHeight = editor.style.minHeight || `${paperH.value}cm`;
-      p.style.height = editor.style.height || `${paperH.value}cm`;
       p.style.padding = editor.style.padding || `${mTop.value}cm ${mRight.value}cm ${mBottom.value}cm ${mLeft.value}cm`;
       p.style.fontFamily = editor.style.fontFamily;
       p.style.fontSize = editor.style.fontSize || '11pt';
       p.style.lineHeight = editor.style.lineHeight || '1.18';
       if (editor.classList.contains('landscape')) p.classList.add('landscape');
       if (editor.classList.contains('font-english')) p.classList.add('font-english');
+      if (editor.classList.contains('show-hf')) p.classList.add('show-hf');
+      if (editor.classList.contains('show-pnum')) p.classList.add('show-pnum');
       p.innerHTML = `<div class="page-num-badge">${pageNum}</div>`;
       bindPageEvents(p);
       return p;
@@ -958,167 +983,89 @@
       });
     }
 
-    function getPageInsertAnchor(pageEl) {
-      return pageEl.querySelector('.page-footer-box') || pageEl.querySelector('.page-num-badge') || null;
-    }
-
-    function pullUpNextPages() {
-      const maxH = editor.offsetHeight || Math.round(parseFloat(paperH.value || 29.7) * 37.795);
-      const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-
-      for (let i = 0; i < pages.length - 1; i++) {
-        const curr = pages[i];
-        const next = pages[i + 1];
-        const anchor = getPageInsertAnchor(curr);
-        let guard = 0;
-
-        while (guard < 200) {
-          guard++;
-          const nextNodes = getCleanContentNodes(next);
-          if (nextNodes.length === 0) break;
-
-          const first = nextNodes[0];
-          const prevHeight = curr.scrollHeight;
-
-          if (first.nodeType === 3 && first.nodeValue.includes('\n')) {
-            const nlIdx = first.nodeValue.indexOf('\n');
-            const chunk = first.nodeValue.slice(0, nlIdx + 1);
-            const rest = first.nodeValue.slice(nlIdx + 1);
-            const tempNode = document.createTextNode(chunk);
-            curr.insertBefore(tempNode, anchor);
-            if (curr.scrollHeight > maxH + 4) {
-              tempNode.remove();
-              break;
-            }
-            if (rest.length > 0) first.nodeValue = rest;
-            else first.remove();
-          } else {
-            curr.insertBefore(first, anchor);
-            if (curr.scrollHeight > maxH + 4) {
-              next.insertBefore(first, next.firstChild);
-              break;
-            }
-          }
-          if (curr.scrollHeight === prevHeight && getCleanContentNodes(next).length === 0) break;
-        }
-      }
-    }
-
     function syncPagesFlow() {
-      if (isSyncingFlow) return;
-      isSyncingFlow = true;
-      try {
-        if (fitOnePage) {
-          const anchor = getPageInsertAnchor(editor);
-          pagesStack.querySelectorAll('.extra-page').forEach(p => {
-            getCleanContentNodes(p).forEach(n => editor.insertBefore(n, anchor));
-            p.remove();
-          });
-          updatePageInfoStatus();
-          return;
-        }
-
-        const maxH = editor.offsetHeight || Math.round(parseFloat(paperH.value || 29.7) * 37.795);
-        let pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-
-        // 1. Push overflowing content down
-        for (let idx = 0; idx < pages.length; idx++) {
-          const curr = pages[idx];
-          if (curr.scrollHeight > maxH + 4) {
-            let next = pages[idx + 1];
-            if (!next) {
-              next = createExtraPage(idx + 2);
-              pagesStack.appendChild(next);
-              pages.push(next);
-            }
-            let guard = 0;
-            while (curr.scrollHeight > maxH + 4 && guard < 200) {
-              guard++;
-              const nodes = getCleanContentNodes(curr);
-              if (nodes.length === 0) break;
-              const last = nodes[nodes.length - 1];
-              if (nodes.length === 1 && last.nodeType === 3 && last.nodeValue.includes('\n')) {
-                const splitIdx = last.nodeValue.lastIndexOf('\n');
-                if (splitIdx <= 0) break;
-                const tail = last.nodeValue.slice(splitIdx);
-                last.nodeValue = last.nodeValue.slice(0, splitIdx);
-                next.insertBefore(document.createTextNode(tail), next.firstChild);
-              } else {
-                next.insertBefore(last, next.firstChild);
-              }
-            }
-          }
-        }
-
-        // 2. Pull up content from next pages to fill empty bottom space
-        pullUpNextPages();
-
-        // 3. Remove empty trailing extra pages & update page numbers
-        pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-        for (let i = pages.length - 1; i >= 1; i--) {
-          const p = pages[i];
-          const hasContent = getCleanContentNodes(p).some(n =>
-            (n.textContent || '').replace(/\u200B/g, '').trim().length > 0 ||
-            (n.nodeType === 1 && n.querySelector('img,table'))
-          );
-          if (!hasContent) {
-            if (activePage === p) activePage = pages[i - 1];
-            p.remove();
-          } else {
-            break;
-          }
-        }
-
-        pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-        pages.forEach((p, i) => {
-          const badge = p.querySelector('.page-num-badge');
-          if (badge) badge.textContent = String(i + 1);
+      if (fitOnePage) {
+        pagesStack.querySelectorAll('.extra-page').forEach(p => {
+          getCleanContentNodes(p).forEach(n => editor.insertBefore(n, editor.querySelector('.page-footer-box')));
+          p.remove();
         });
-
         updatePageInfoStatus();
-      } finally {
-        isSyncingFlow = false;
+        return;
       }
-    }
 
-    function isCaretAtStartOfPage(pageEl) {
-      const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return false;
-      const r = sel.getRangeAt(0);
-      const contentNodes = getCleanContentNodes(pageEl);
-      if (contentNodes.length === 0) return true;
-      const first = contentNodes[0];
-      const probe = document.createRange();
-      probe.setStart(first, 0);
-      probe.collapse(true);
-      try {
-        return r.compareBoundaryPoints(Range.START_TO_START, probe) <= 0;
-      } catch {
-        return false;
+      const maxH = editor.offsetHeight || Math.round(parseFloat(paperH.value || 29.7) * 37.795);
+      let pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+
+      for (let idx = 0; idx < pages.length; idx++) {
+        const curr = pages[idx];
+        curr.style.height = 'auto';
+        if (curr.scrollHeight > maxH + 4) {
+          let next = pages[idx + 1];
+          if (!next) {
+            next = createExtraPage(idx + 2);
+            pagesStack.appendChild(next);
+            pages.push(next);
+          }
+          const insertBeforeTarget = next.querySelector('.page-num-badge') || null;
+          let guard = 0;
+          while (curr.scrollHeight > maxH + 4 && guard < 120) {
+            guard++;
+            const nodes = getCleanContentNodes(curr);
+            if (nodes.length === 0) break;
+            const last = nodes[nodes.length - 1];
+            if (nodes.length === 1 && last.nodeType === 3 && last.nodeValue.includes('\n')) {
+              const splitIdx = last.nodeValue.lastIndexOf('\n');
+              if (splitIdx <= 0) break;
+              const tail = last.nodeValue.slice(splitIdx);
+              last.nodeValue = last.nodeValue.slice(0, splitIdx);
+              next.insertBefore(document.createTextNode(tail), next.firstChild);
+            } else {
+              next.insertBefore(last, next.firstChild || insertBeforeTarget);
+            }
+          }
+        }
+        curr.style.height = `${paperH.value}cm`;
       }
-    }
 
-    function deleteLastUnitOfPage(pageEl) {
-      const nodes = getCleanContentNodes(pageEl);
-      for (let i = nodes.length - 1; i >= 0; i--) {
-        const n = nodes[i];
-        if (n.nodeType === 3) {
-          const cleaned = n.nodeValue.replace(/\n+$/, '');
-          if (cleaned.length > 0) {
-            n.nodeValue = cleaned.slice(0, -1);
-            return true;
-          }
-          n.remove();
-        } else if (n.nodeType === 1) {
-          const txt = (n.textContent || '').replace(/\n+$/, '');
-          if (txt.length > 0) {
-            n.textContent = txt.slice(0, -1);
-            return true;
-          }
-          n.remove();
+      pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+      for (let i = pages.length - 1; i >= 1; i--) {
+        const p = pages[i];
+        const hasContent = getCleanContentNodes(p).some(n => (n.textContent || '').trim().length > 0 || (n.nodeType === 1 && n.querySelector('img,table')));
+        if (!hasContent) {
+          if (activePage === p) activePage = pages[i - 1];
+          p.remove();
+        } else {
+          break;
         }
       }
-      return false;
+
+      const allPages = Array.from(pagesStack.querySelectorAll('.a4-page'));
+      const masterHeader = editor.querySelector('.page-header-box')?.textContent || '';
+      const masterFooter = editor.querySelector('.page-footer-box')?.textContent || '';
+      allPages.forEach((p, i) => {
+        const badge = p.querySelector('.page-num-badge');
+        if (badge) badge.textContent = String(i + 1);
+        if (i > 0) {
+          p.classList.toggle('show-hf', editor.classList.contains('show-hf'));
+          p.classList.toggle('show-pnum', editor.classList.contains('show-pnum'));
+          let hBox = p.querySelector('.page-header-box');
+          let fBox = p.querySelector('.page-footer-box');
+          if (!hBox && editor.classList.contains('show-hf')) {
+            hBox = document.createElement('div');
+            hBox.className = 'page-header-box';
+            p.prepend(hBox);
+          }
+          if (hBox) hBox.textContent = masterHeader;
+          if (!fBox && editor.classList.contains('show-hf')) {
+            fBox = document.createElement('div');
+            fBox.className = 'page-footer-box';
+            p.append(fBox);
+          }
+          if (fBox) fBox.textContent = masterFooter;
+        }
+      });
+
+      updatePageInfoStatus();
     }
 
     function updatePageInfoStatus() {
@@ -1172,20 +1119,6 @@
       pageEl.addEventListener('mouseup', captureSelection);
       pageEl.addEventListener('keyup', captureSelection);
 
-      pageEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && isCaretAtStartOfPage(pageEl)) {
-          const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-          const idx = pages.indexOf(pageEl);
-          if (idx > 0) {
-            e.preventDefault();
-            const prevPage = pages[idx - 1];
-            deleteLastUnitOfPage(prevPage);
-            syncPagesFlow();
-            prevPage.focus();
-          }
-        }
-      });
-
       pageEl.addEventListener('beforeinput', (e) => {
         if (!isFmModeForCurrentCursor() || composing || e.isComposing) return;
         if (e.inputType === 'insertText' && e.data === ' ') {
@@ -1205,11 +1138,21 @@
       pageEl.addEventListener('compositionend', () => {
         composing = false;
         scrubDomUnicode(pageEl);
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const r = sel.getRangeAt(0);
+          if (r.collapsed) savedSelectionRange = r.cloneRange();
+        }
         captureSelection();
         scheduleOverflowCheck();
       });
       pageEl.addEventListener('input', (e) => {
         if (composing) return;
+        if (e.inputType === 'insertText' && e.data === ' ') {
+          captureSelection();
+          scheduleOverflowCheck();
+          return;
+        }
         scrubDomUnicode(pageEl);
         captureSelection();
         scheduleOverflowCheck();
@@ -1238,7 +1181,6 @@
       });
     }
     bindPageEvents(editor);
-    document.addEventListener('selectionchange', captureSelection);
 
     // Font loading (IndexedDB)
     const customFontsStyle = document.getElementById('customFontsStyle');
@@ -1472,7 +1414,7 @@
       pagesStack.querySelectorAll('.a4-page').forEach(p => {
         p.style.width = `${paperW.value}cm`;
         p.style.minHeight = `${paperH.value}cm`;
-        p.style.height = `${paperH.value}cm`;
+        if (fitOnePage) p.style.height = `${paperH.value}cm`;
         p.style.padding = `${mTop.value}cm ${mRight.value}cm ${mBottom.value}cm ${mLeft.value}cm`;
       });
       scheduleOverflowCheck();
@@ -1487,145 +1429,267 @@
     document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1));
     document.getElementById('zoomFit').addEventListener('click', () => setZoom(Math.min(1, (workspace.clientWidth - 24) / (editor.offsetWidth || 794))));
 
-    // Save / Print / Export (Clean Word RTF — no HTML code shown in OfficeSuite/Word)
+    // Save draft + Download Word (.docx)
     const SAVE_KEY = 'fm_word_1page_lock_v1';
     function getCombinedPagesHtml() {
       const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
       return pages.map((p, idx) => {
         const c = p.cloneNode(true);
         c.querySelectorAll('.page-header-box,.page-footer-box,.page-num-badge,.draw-canvas').forEach(el => el.remove());
-        const breakTag = idx < pages.length - 1 ? '<br clear="all" style="page-break-before:always" />' : '';
+        const breakTag = idx < pages.length - 1 ? '<br clear="all" style="page-break-before:always;mso-break-type:section-break" />' : '';
         return c.innerHTML + breakTag;
       }).join('');
     }
 
-    function saveDraft() {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
-      document.getElementById('statusText').textContent = 'Saved';
-    }
-    document.getElementById('btnSave').addEventListener('click', saveDraft);
-    document.getElementById('btnPrint').addEventListener('click', () => { saveDraft(); window.print(); });
-    document.getElementById('btnExportPdf').addEventListener('click', () => { saveDraft(); window.print(); });
-
-    function escapeRtfText(str) {
-      let out = '';
-      for (let i = 0; i < str.length; i++) {
-        const code = str.charCodeAt(i);
-        if (code === 0x09) out += '\\tab ';
-        else if (code === 0x0A) out += '\\line ';
-        else if (code === 0x5C) out += '\\\\';
-        else if (code === 0x7B) out += '\\{';
-        else if (code === 0x7D) out += '\\}';
-        else if (code >= 0x20 && code <= 0x7E) out += str[i];
-        else if (code >= 0x80) out += `\\u${code}?`;
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
       }
-      return out;
+      return t;
+    })();
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    function buildDocxZip(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+
+      for (const [name, content] of entries) {
+        const nameBytes = enc.encode(name);
+        const dataBytes = typeof content === 'string' ? enc.encode(content) : content;
+        const crc = crc32(dataBytes);
+
+        const local = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(local.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        local.set(nameBytes, 30);
+
+        parts.push(local, dataBytes);
+
+        const cd = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cd.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        cd.set(nameBytes, 46);
+        central.push(cd);
+
+        offset += local.length + dataBytes.length;
+      }
+
+      const centralSize = central.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...parts, ...central, eocd], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
     }
 
-    function nodeToRtf(node, fontIdx, fontSizeHalfPt) {
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function cssColorToHex(c) {
+      if (!c) return '';
+      if (/^#[0-9a-fA-F]{6}$/.test(c)) return c.slice(1).toUpperCase();
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      if (!m) return '';
+      return [m[1], m[2], m[3]].map(n => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function domNodeToWordXml(node, fontName, sizeHalfPt, state = {}) {
       if (node.nodeType === 3) {
-        return escapeRtfText(node.nodeValue.replace(/\u200B/g, ''));
+        const val = (node.nodeValue || '').replace(/\u200B/g, '');
+        if (!val) return '';
+        const lines = val.split('\n');
+        return lines.map((line, lIdx) => {
+          const brXml = lIdx > 0 ? '<w:r><w:br/></w:r>' : '';
+          const chunks = line.split('\t');
+          const lineXml = chunks.map((part, idx) => {
+            const tabXml = idx > 0 ? '<w:tab/>' : '';
+            const colorXml = state.color ? `<w:color w:val="${state.color}"/>` : '';
+            const shdXml = state.bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${state.bg}"/>` : '';
+            const sz = state.sz || sizeHalfPt;
+            const fn = state.font || fontName;
+            const run = part.length
+              ? `<w:r><w:rPr><w:rFonts w:ascii="${escapeXml(fn)}" w:hAnsi="${escapeXml(fn)}" w:cs="${escapeXml(fn)}"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>${state.b ? '<w:b/>' : ''}${state.i ? '<w:i/>' : ''}${state.u ? '<w:u w:val="single"/>' : ''}${colorXml}${shdXml}</w:rPr><w:t xml:space="preserve">${escapeXml(part)}</w:t></w:r>`
+              : '';
+            return tabXml + run;
+          }).join('');
+          return brXml + lineXml;
+        }).join('');
       }
       if (node.nodeType !== 1) return '';
       const tag = node.tagName.toLowerCase();
-      if (node.classList && (
-        node.classList.contains('page-header-box') ||
-        node.classList.contains('page-footer-box') ||
-        node.classList.contains('page-num-badge') ||
-        node.classList.contains('draw-canvas')
-      )) return '';
+      if (tag === 'br') return '<w:r><w:br/></w:r>';
 
-      if (tag === 'br') {
-        if (node.style && node.style.pageBreakBefore === 'always') return '\\page ';
-        return '\\line ';
-      }
+      const st = node.style || {};
+      const nextFont = (node.getAttribute && node.getAttribute('data-font-key'))
+        ? getFontMeta(node.getAttribute('data-font-key')).label
+        : (state.font || fontName);
+      const ptMatch = st.fontSize && String(st.fontSize).match(/([\d.]+)\s*pt/i);
+      const nextSz = ptMatch ? Math.round(parseFloat(ptMatch[1]) * 2) : (state.sz || sizeHalfPt);
+      const nextColor = cssColorToHex(st.color) || state.color || '';
+      const nextBg = cssColorToHex(st.backgroundColor) || state.bg || '';
+
+      const nextState = {
+        b: state.b || tag === 'b' || tag === 'strong' || (st.fontWeight === 'bold' || Number(st.fontWeight) >= 600),
+        i: state.i || tag === 'i' || tag === 'em' || st.fontStyle === 'italic',
+        u: state.u || tag === 'u' || (st.textDecoration && st.textDecoration.includes('underline')),
+        font: nextFont,
+        sz: nextSz,
+        color: nextColor,
+        bg: nextBg
+      };
 
       if (tag === 'table') {
-        const noBorder = node.classList.contains('borderless');
-        const brdr = noBorder ? '' : '\\clbrdrt\\brdrs\\brdrw10\\clbrdrl\\brdrs\\brdrw10\\clbrdrb\\brdrs\\brdrw10\\clbrdrr\\brdrs\\brdrw10';
-        let rowsRtf = '';
-        Array.from(node.rows || []).forEach(tr => {
-          const cells = Array.from(tr.cells || []);
-          const colCount = Math.max(1, cells.length);
-          const totalTwips = Math.round((parseFloat(paperW.value || 21) - parseFloat(mLeft.value || 1.9) - parseFloat(mRight.value || 1.27)) * 566.929);
-          const cellWidth = Math.round(totalTwips / colCount);
-          let cellDefs = '';
-          let cellBody = '';
-          cells.forEach((td, idx) => {
-            cellDefs += `${brdr}\\cellx${cellWidth * (idx + 1)}`;
-            const inner = Array.from(td.childNodes).map(c => nodeToRtf(c, fontIdx, fontSizeHalfPt)).join('');
-            cellBody += `\\pard\\intbl\\f${fontIdx}\\fs${fontSizeHalfPt} ${inner}\\cell `;
-          });
-          rowsRtf += `\\trowd\\trgaph70${cellDefs}${cellBody}\\row `;
-        });
-        return rowsRtf;
+        const borderless = node.classList.contains('borderless');
+        const bXml = borderless
+          ? '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>'
+          : '<w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders>';
+        const rows = Array.from(node.rows || []).map(tr => {
+          const cells = Array.from(tr.cells || []).map(td => {
+            const inner = Array.from(td.childNodes).map(c => domNodeToWordXml(c, fontName, sizeHalfPt, nextState)).join('');
+            return `<w:tc><w:p>${inner || '<w:r/>'}</w:p></w:tc>`;
+          }).join('');
+          return `<w:tr>${cells}</w:tr>`;
+        }).join('');
+        return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${bXml}</w:tblPr>${rows}</w:tbl>`;
       }
 
-      let childFontIdx = fontIdx;
-      const key = node.getAttribute('data-font-key');
-      if (key) {
-        const meta = getFontMeta(key);
-        if (meta.label.toLowerCase().includes('abhaya')) childFontIdx = 1;
-        else if (!meta.isFm) childFontIdx = 2;
-        else childFontIdx = 0;
-      }
-
-      const inner = Array.from(node.childNodes).map(c => nodeToRtf(c, childFontIdx, fontSizeHalfPt)).join('');
-      let prefix = '';
-      let suffix = '';
-      if (tag === 'b' || tag === 'strong') { prefix += '\\b '; suffix = '\\b0 ' + suffix; }
-      if (tag === 'i' || tag === 'em') { prefix += '\\i '; suffix = '\\i0 ' + suffix; }
-      if (tag === 'u') { prefix += '\\ul '; suffix = '\\ul0 ' + suffix; }
+      const innerXml = Array.from(node.childNodes).map(c => domNodeToWordXml(c, fontName, sizeHalfPt, nextState)).join('');
       if (tag === 'p' || tag === 'div') {
-        const align = (node.style && node.style.textAlign) || '';
-        const q = align === 'center' ? '\\qc' : align === 'right' ? '\\qr' : align === 'justify' ? '\\qj' : '\\ql';
-        prefix = `\\pard${q}\\f${childFontIdx}\\fs${fontSizeHalfPt} ` + prefix;
-        suffix = suffix + '\\par ';
-      } else if (key) {
-        prefix = `{\\f${childFontIdx} ` + prefix;
-        suffix = suffix + '}';
+        const align = st.textAlign || '';
+        const jc = align === 'center' ? '<w:jc w:val="center"/>' : align === 'right' ? '<w:jc w:val="right"/>' : align === 'justify' ? '<w:jc w:val="both"/>' : '';
+        return `<w:p><w:pPr>${jc}</w:pPr>${innerXml || '<w:r/>'}</w:p>`;
       }
-      return prefix + inner + suffix;
+      return innerXml;
     }
 
-    document.getElementById('btnExportDoc').addEventListener('click', () => {
-      const cmToTwips = (cm) => Math.round(parseFloat(cm || 0) * 566.929);
-      const pw = cmToTwips(paperW.value || 21);
-      const ph = cmToTwips(paperH.value || 29.7);
-      const ml = cmToTwips(mLeft.value || 1.9);
-      const mr = cmToTwips(mRight.value || 1.27);
-      const mt = cmToTwips(mTop.value || 1.27);
-      const mb = cmToTwips(mBottom.value || 1.27);
-
-      const ptVal = parseFloat((editor.style.fontSize || '11pt').replace('pt', '')) || 11;
-      const fsHalfPt = Math.round(ptVal * 2);
+    function exportDocx() {
       const activeMeta = getFontMeta(fontNameSelect.value);
-      const primaryFont = activeMeta.label.replace(/[{}]/g, '');
+      const wordFont = activeMeta.label;
+      const ptVal = parseFloat(editor.style.fontSize || '11pt') || 11;
+      const sizeHalfPt = Math.round(ptVal * 2);
+
+      const wTwips = Math.round(parseFloat(paperW.value || 21) * 566.929);
+      const hTwips = Math.round(parseFloat(paperH.value || 29.7) * 566.929);
+      const tTwips = Math.round(parseFloat(mTop.value || 1.27) * 566.929);
+      const rTwips = Math.round(parseFloat(mRight.value || 1.27) * 566.929);
+      const bTwips = Math.round(parseFloat(mBottom.value || 1.27) * 566.929);
+      const lTwips = Math.round(parseFloat(mLeft.value || 1.9) * 566.929);
 
       const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
-      const bodyRtf = pages.map((p, idx) => {
-        const pageContent = Array.from(p.childNodes).map(n => nodeToRtf(n, 0, fsHalfPt)).join('');
-        return pageContent + (idx < pages.length - 1 ? '\\page ' : '');
-      }).join('');
+      const bodyParts = [];
+      pages.forEach((p, idx) => {
+        const clone = p.cloneNode(true);
+        clone.querySelectorAll('.page-header-box,.page-footer-box,.page-num-badge,.draw-canvas').forEach(el => el.remove());
+        const pXml = Array.from(clone.childNodes).map(n => domNodeToWordXml(n, wordFont, sizeHalfPt)).join('');
+        bodyParts.push(pXml ? `<w:p>${pXml}</w:p>` : '<w:p/>');
+        if (idx < pages.length - 1) {
+          bodyParts.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+        }
+      });
 
-      const rtf = `{\\rtf1\\ansi\\ansicpg1252\\deff0` +
-        `{\\fonttbl{\\f0\\fnil ${primaryFont};}{\\f1\\fnil FM Abhaya;}{\\f2\\froman Times New Roman;}}` +
-        `\\paperw${pw}\\paperh${ph}\\margl${ml}\\margr${mr}\\margt${mt}\\margb${mb}` +
-        `\\pard\\f0\\fs${fsHalfPt} ${bodyRtf}}`;
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
 
-      const blob = new Blob([rtf], { type: 'application/msword' });
+      const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+      const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${bodyParts.join('')}
+    <w:sectPr>
+      <w:pgSz w:w="${wTwips}" w:h="${hTwips}"/>
+      <w:pgMar w:top="${tTwips}" w:right="${rTwips}" w:bottom="${bTwips}" w:left="${lTwips}" w:header="720" w:footer="720" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+      const blob = buildDocxZip([
+        ['[Content_Types].xml', contentTypes],
+        ['_rels/.rels', rootRels],
+        ['word/document.xml', documentXml]
+      ]);
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.style.display = 'none';
       a.href = url;
-      a.download = `FM-Document-${Date.now()}.doc`;
+      a.download = `FM-Document-${Date.now()}.docx`;
       document.body.appendChild(a);
       a.click();
       setTimeout(() => {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }, 2000);
-      document.getElementById('statusText').textContent = 'Downloaded Word (.doc)';
+      document.getElementById('statusText').textContent = 'Saved & Downloaded Word (.docx)';
+    }
+
+    function saveDraft() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      exportDocx();
+    }
+    document.getElementById('btnSave').addEventListener('click', saveDraft);
+    document.getElementById('btnPrint').addEventListener('click', () => {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      window.print();
+    });
+    document.getElementById('btnExportPdf').addEventListener('click', () => {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      window.print();
     });
 
     (async function init() {
