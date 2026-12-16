@@ -8,6 +8,10 @@
     @font-face {
       font-family: 'OutputFont';
       src:
+        local('FMBindumathi'),
+        local('FM Bindumathi'),
+        local('FMAbhaya'),
+        local('FM Abhaya'),
         url('https://unicode-to-fm-abhaya.truefinderstudio.com/fonts/FMAbhaya.woff2') format('woff2'),
         url('https://unicode-to-fm-abhaya.truefinderstudio.com/fonts/FMAbhaya.woff') format('woff');
       font-weight: normal;
@@ -153,7 +157,7 @@
     .rib-btn.red { background: #dc2626; color: #fff; border-color: #dc2626; }
     .rib-color { width: 20px; height: 22px; padding: 0; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; cursor: pointer; }
 
-    /* Custom Real-Font List Box (no radio dots) */
+    /* Custom Real-Font List Box */
     .font-picker { position: relative; display: inline-flex; align-items: center; }
     .font-box-btn {
       height: 22px;
@@ -251,12 +255,16 @@
       font-kerning: none;
       user-select: text;
       position: relative;
-      contain: layout style;
     }
 
     .a4-page p, .a4-page div {
       margin: 0;
       padding: 0;
+    }
+
+    .a4-page.fm-mode,
+    .a4-page.fm-mode * {
+      font-family: inherit;
     }
 
     .a4-page.fit-one-page {
@@ -330,15 +338,18 @@
 
     .doc-table {
       border-collapse: collapse;
+      table-layout: fixed;
       width: 100%;
-      margin: 4px 0;
+      margin: 2px 0;
       font-size: 10.5pt;
       line-height: 1.15;
     }
     .doc-table td, .doc-table th {
       border: 1px solid #374151;
-      padding: 2px 5px;
+      padding: 2px 4px;
       vertical-align: top;
+      word-break: break-word;
+      overflow-wrap: break-word;
     }
     .doc-table.borderless td, .doc-table.borderless th { border: none; }
     .doc-table.selected-table { outline: 2px solid #2563eb; }
@@ -417,7 +428,7 @@
     </div>
     <div class="topbar-right">
       <button id="btnFit1Page" class="icon-btn" type="button" title="Fit to 1 Word Page">1P</button>
-      <button id="btnSave" class="icon-btn" type="button" title="Save & Download Word (.docx)">💾</button>
+      <button id="btnSave" class="icon-btn" type="button" title="Save Word (.docx)">💾</button>
       <button id="btnUndo" class="icon-btn" type="button" title="Undo">↩</button>
       <button id="btnRedo" class="icon-btn" type="button" title="Redo">↪</button>
       <button id="btnPrint" class="icon-btn" type="button" title="Print / PDF">🖨</button>
@@ -528,6 +539,10 @@
     <div id="panel-file" class="rib-panel">
       <div class="rib-group">
         <button id="btnNewDoc" class="rib-btn" type="button">New</button>
+        <button id="btnOpenDoc" class="rib-btn" type="button">Open</button>
+        <input id="openDocInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+        <button id="btnSaveDoc" class="rib-btn green" type="button">Save</button>
+        <button id="btnSaveAsDoc" class="rib-btn" type="button">Save As</button>
         <label class="rib-label" for="fontFileSinhala">+ Sinhala FM Font<input id="fontFileSinhala" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden /></label>
         <label class="rib-label" for="fontFileEnglish">+ English / Unicode Font<input id="fontFileEnglish" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden /></label>
         <button id="openFontManager" class="rib-btn" type="button">Fonts List</button>
@@ -541,7 +556,7 @@
   <div id="workspace" class="workspace">
     <div id="zoomStage" class="zoom-stage">
       <div id="pagesStack" class="pages-stack">
-        <div id="editor" class="a4-page" contenteditable="true" spellcheck="false">
+        <div id="editor" class="a4-page fm-mode" contenteditable="true" spellcheck="false">
           <div class="page-header-box" contenteditable="true">Header</div>
           <div class="page-footer-box" contenteditable="true">Footer</div>
           <div class="page-num-badge">1</div>
@@ -581,7 +596,7 @@
   </div>
 
   <div class="statusbar">
-    <span id="statusText">FM-Only Mode (No Unicode)</span>
+    <span id="statusText">FM-Only Mode (FMBindumathi)</span>
     <span id="pageInfo">1/1 • A4 • 21.00 × 29.70 cm</span>
   </div>
 
@@ -698,9 +713,8 @@
     }
 
     function convertUniToFm(text) {
-      if (!text || !hasSinhala(text)) return text;
       const placeholders = [];
-      const protectedText = String(text).replace(/:/g, () => {
+      const protectedText = String(text || '').replace(/:/g, () => {
         const token = `\uE000${placeholders.length}\uE001`;
         placeholders.push(':');
         return token;
@@ -750,6 +764,9 @@
     let customFonts = [];
     let pasteLock = false;
 
+    let currentFileHandle = null;
+    let currentFileName = null;
+
     const BUILTIN_FM_FONTS = [
       { value: 'builtin:FMBindumathi', label: 'FMBindumathi', isFm: true },
       { value: 'builtin:FMAbhaya', label: 'FM Abhaya', isFm: true }
@@ -779,6 +796,17 @@
       return [...fm, ...other].find(f => f.value === val) || BUILTIN_FM_FONTS[0];
     }
 
+    function getResolvedFontStack(val) {
+      const firstCustomFm = customFonts.find(f => f.category === 'fm');
+      const customFmId = firstCustomFm ? `'${firstCustomFm.id}', ` : '';
+      if (val === 'builtin:FMBindumathi') return `${customFmId}'OutputFont', 'FMBindumathi', 'FM Bindumathi', 'FM Abhaya', sans-serif`;
+      if (val === 'builtin:FMAbhaya') return `${customFmId}'FM Abhaya', 'FMAbhaya', 'OutputFont', sans-serif`;
+      if (val === 'uni:Noto Sans Sinhala') return "'Noto Sans Sinhala', Arial, sans-serif";
+      if (val.startsWith('fm:')) return `'${val.slice(3)}', 'OutputFont', 'FMBindumathi', sans-serif`;
+      if (val.startsWith('en:')) return `'${val.slice(3)}', 'Times New Roman', Arial, sans-serif`;
+      return `${customFmId}'OutputFont', 'FMBindumathi', sans-serif`;
+    }
+
     function getCursorFontValue() {
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0) return fontNameSelect.value;
@@ -789,13 +817,7 @@
         : r.commonAncestorContainer.parentElement;
       const spanWithKey = baseEl?.closest('[data-font-key]');
       if (spanWithKey) return spanWithKey.getAttribute('data-font-key');
-      const computed = baseEl ? getComputedStyle(baseEl).fontFamily.toLowerCase() : '';
-      if (computed.includes('times new roman')) return 'en:Times New Roman';
-      if (computed.includes('arial')) return 'en:Arial';
-      if (computed.includes('calibri')) return 'en:Calibri';
-      if (computed.includes('noto sans sinhala')) return 'uni:Noto Sans Sinhala';
-      if (computed.includes('fm abhaya') || computed.includes('fmabhaya')) return 'builtin:FMAbhaya';
-      return 'builtin:FMBindumathi';
+      return fontNameSelect.value || 'builtin:FMBindumathi';
     }
 
     function syncFontBoxToCursor() {
@@ -914,9 +936,6 @@
 
     function scrubDomUnicode(root) {
       if (!isFmModeForCurrentCursor()) return;
-      const text = root.textContent || '';
-      if (!hasSinhala(text)) return;
-
       const sel = window.getSelection();
       const activeRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
       const anchorNode = activeRange ? activeRange.startContainer : null;
@@ -925,21 +944,22 @@
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let n;
       while ((n = walker.nextNode())) {
-        if (!hasSinhala(n.nodeValue)) continue;
         const parentEl = n.parentElement;
         const keyEl = parentEl?.closest('[data-font-key]');
         if (keyEl && !getFontMeta(keyEl.getAttribute('data-font-key')).isFm) continue;
-        const converted = convertUniToFm(n.nodeValue);
-        if (converted !== n.nodeValue) {
-          n.nodeValue = converted;
-          if (n === anchorNode && sel) {
-            const nr = document.createRange();
-            const safePos = Math.min(n.nodeValue.length, Math.max(anchorOffset, n.nodeValue.length));
-            nr.setStart(n, safePos);
-            nr.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(nr);
-            savedSelectionRange = nr.cloneRange();
+        if (hasSinhala(n.nodeValue)) {
+          const converted = convertUniToFm(n.nodeValue);
+          if (converted !== n.nodeValue) {
+            n.nodeValue = converted;
+            if (n === anchorNode && sel) {
+              const nr = document.createRange();
+              const safePos = Math.min(n.nodeValue.length, Math.max(anchorOffset, n.nodeValue.length));
+              nr.setStart(n, safePos);
+              nr.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(nr);
+              savedSelectionRange = nr.cloneRange();
+            }
           }
         }
       }
@@ -948,7 +968,7 @@
     let overflowCheckTimer = null;
     function scheduleOverflowCheck() {
       clearTimeout(overflowCheckTimer);
-      overflowCheckTimer = setTimeout(syncPagesFlow, 220);
+      overflowCheckTimer = setTimeout(syncPagesFlow, 80);
     }
 
     function createExtraPage(pageNum) {
@@ -964,6 +984,7 @@
       p.style.lineHeight = editor.style.lineHeight || '1.18';
       if (editor.classList.contains('landscape')) p.classList.add('landscape');
       if (editor.classList.contains('font-english')) p.classList.add('font-english');
+      if (editor.classList.contains('fm-mode')) p.classList.add('fm-mode');
       if (editor.classList.contains('show-hf')) p.classList.add('show-hf');
       if (editor.classList.contains('show-pnum')) p.classList.add('show-pnum');
       p.innerHTML = `<div class="page-num-badge">${pageNum}</div>`;
@@ -1071,7 +1092,8 @@
     function updatePageInfoStatus() {
       const total = pagesStack.querySelectorAll('.a4-page').length;
       const idx = Math.max(1, Array.from(pagesStack.querySelectorAll('.a4-page')).indexOf(activePage) + 1);
-      document.getElementById('pageInfo').textContent = `${idx}/${total} • ${document.getElementById('paperSize').value} • ${Number(paperW.value).toFixed(2)} × ${Number(paperH.value).toFixed(2)} cm`;
+      const fileTag = currentFileName ? ` • ${currentFileName}` : '';
+      document.getElementById('pageInfo').textContent = `${idx}/${total} • ${document.getElementById('paperSize').value} • ${Number(paperW.value).toFixed(2)} × ${Number(paperH.value).toFixed(2)} cm${fileTag}`;
     }
 
     function captureSelection() {
@@ -1181,14 +1203,19 @@
       });
     }
     bindPageEvents(editor);
+    document.addEventListener('selectionchange', captureSelection);
 
     // Font loading (IndexedDB)
     const customFontsStyle = document.getElementById('customFontsStyle');
 
     function openDb() {
       return new Promise((res, rej) => {
-        const r = indexedDB.open('FmWordMultiFontDB', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('fonts', { keyPath: 'id' });
+        const r = indexedDB.open('FmWordMultiFontDB', 2);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles', { keyPath: 'id' });
+        };
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       });
@@ -1209,6 +1236,25 @@
         tx.oncomplete = () => res();
       });
     }
+    async function persistFileHandle(handle) {
+      if (!handle || !handle.name) return;
+      try {
+        const db = await openDb();
+        const tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').put({ id: 'currentDoc', handle, name: handle.name });
+      } catch {}
+    }
+    async function restoreFileHandle() {
+      try {
+        const db = await openDb();
+        return await new Promise(res => {
+          const req = db.transaction('handles', 'readonly').objectStore('handles').get('currentDoc');
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        });
+      } catch { return null; }
+    }
+
     function renderCustomFonts() {
       customFontsStyle.textContent = customFonts.map(f => `@font-face { font-family: '${f.id}'; src: url('${f.dataUrl}'); font-display: swap; }`).join('\n');
       document.getElementById('loadedFontsList').innerHTML = customFonts.length
@@ -1235,56 +1281,29 @@
     document.getElementById('fontFileSinhala').addEventListener('change', e => { handleFontUpload(e.target.files, 'fm'); e.target.value = ''; });
     document.getElementById('fontFileEnglish').addEventListener('change', e => { handleFontUpload(e.target.files, 'en'); e.target.value = ''; });
 
-    function getResolvedFontStack(val) {
-      if (val === 'builtin:FMBindumathi') return "'OutputFont', 'FMBindumathi', 'FM Bindumathi', 'FM Abhaya', sans-serif";
-      if (val === 'builtin:FMAbhaya') return "'FM Abhaya', 'FMAbhaya', 'OutputFont', sans-serif";
-      if (val === 'uni:Noto Sans Sinhala') return "'Noto Sans Sinhala', Arial, sans-serif";
-      if (val.startsWith('fm:')) return `'${val.slice(3)}', 'OutputFont', 'FMBindumathi', sans-serif`;
-      if (val.startsWith('en:')) return `'${val.slice(3)}', 'Times New Roman', Arial, sans-serif`;
-      return "'OutputFont', sans-serif";
-    }
     function applyFontFamilyChoice() {
       const val = fontNameSelect.value;
       const meta = getFontMeta(val);
       const stack = getResolvedFontStack(val);
       fontBoxLabel.textContent = meta.label;
 
+      pagesStack.querySelectorAll('.a4-page').forEach(p => {
+        p.style.fontFamily = stack;
+        p.classList.toggle('font-english', !meta.isFm);
+        p.classList.toggle('fm-mode', meta.isFm);
+      });
+
       const r = restoreSelection();
-      if (r && pagesStack.contains(r.commonAncestorContainer)) {
-        if (!r.collapsed) {
-          const frag = r.extractContents();
-          const wrap = document.createElement('span');
-          wrap.style.fontFamily = stack;
-          wrap.setAttribute('data-font-key', val);
-          wrap.appendChild(frag);
-          r.insertNode(wrap);
-          const nr = document.createRange();
-          nr.selectNodeContents(wrap);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(nr);
-          savedSelectionRange = nr.cloneRange();
-        } else {
-          const wrap = document.createElement('span');
-          wrap.style.fontFamily = stack;
-          wrap.setAttribute('data-font-key', val);
-          const zw = document.createTextNode('\u200B');
-          wrap.appendChild(zw);
-          r.insertNode(wrap);
-          const nr = document.createRange();
-          nr.setStart(zw, 1);
-          nr.collapse(true);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(nr);
-          savedSelectionRange = nr.cloneRange();
-        }
-      } else {
-        pagesStack.querySelectorAll('.a4-page').forEach(p => {
-          p.style.fontFamily = stack;
-          p.classList.toggle('font-english', !meta.isFm);
-        });
+      if (r && pagesStack.contains(r.commonAncestorContainer) && !r.collapsed) {
+        const frag = r.extractContents();
+        const wrap = document.createElement('span');
+        wrap.style.fontFamily = stack;
+        wrap.setAttribute('data-font-key', val);
+        wrap.appendChild(frag);
+        r.insertNode(wrap);
+        savedSelectionRange = r.cloneRange();
       }
+
       document.getElementById('statusText').textContent = meta.isFm
         ? `${meta.label} (FM Mode)`
         : `${meta.label} (No FM Conversion)`;
@@ -1381,6 +1400,17 @@
     document.getElementById('btnUndo').addEventListener('click', () => { document.execCommand('undo'); scheduleOverflowCheck(); });
     document.getElementById('btnRedo').addEventListener('click', () => { document.execCommand('redo'); scheduleOverflowCheck(); });
 
+    // New Doc
+    document.getElementById('btnNewDoc').addEventListener('click', () => {
+      if (!confirm('Start new document?')) return;
+      currentFileHandle = null;
+      currentFileName = null;
+      pagesStack.querySelectorAll('.extra-page').forEach(p => p.remove());
+      editor.innerHTML = `<div class="page-header-box" contenteditable="true">Header</div><div class="page-footer-box" contenteditable="true">Footer</div><div class="page-num-badge">1</div>`;
+      updatePageInfoStatus();
+      document.getElementById('statusText').textContent = 'New Document';
+    });
+
     // Table controls
     document.getElementById('tblStyleToggle').addEventListener('click', () => {
       const tbl = activeTable || editor.querySelector('table.doc-table');
@@ -1411,7 +1441,9 @@
     const paperW = document.getElementById('paperW'), paperH = document.getElementById('paperH');
     const mTop = document.getElementById('mTop'), mLeft = document.getElementById('mLeft'), mRight = document.getElementById('mRight'), mBottom = document.getElementById('mBottom');
     function applyPageSetup() {
+      const isLand = editor.classList.contains('landscape');
       pagesStack.querySelectorAll('.a4-page').forEach(p => {
+        p.classList.toggle('landscape', isLand);
         p.style.width = `${paperW.value}cm`;
         p.style.minHeight = `${paperH.value}cm`;
         if (fitOnePage) p.style.height = `${paperH.value}cm`;
@@ -1420,6 +1452,24 @@
       scheduleOverflowCheck();
     }
     [paperW, paperH, mTop, mLeft, mRight, mBottom].forEach(el => el.addEventListener('input', applyPageSetup));
+    document.getElementById('orientPortrait').addEventListener('click', () => {
+      editor.classList.remove('landscape');
+      document.getElementById('orientPortrait').classList.add('active');
+      document.getElementById('orientLandscape').classList.remove('active');
+      if (Number(paperW.value) > Number(paperH.value)) {
+        const tmp = paperW.value; paperW.value = paperH.value; paperH.value = tmp;
+      }
+      applyPageSetup();
+    });
+    document.getElementById('orientLandscape').addEventListener('click', () => {
+      editor.classList.add('landscape');
+      document.getElementById('orientLandscape').classList.add('active');
+      document.getElementById('orientPortrait').classList.remove('active');
+      if (Number(paperW.value) < Number(paperH.value)) {
+        const tmp = paperW.value; paperW.value = paperH.value; paperH.value = tmp;
+      }
+      applyPageSetup();
+    });
 
     // Zoom
     let zoom = 1;
@@ -1429,7 +1479,7 @@
     document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - 0.1));
     document.getElementById('zoomFit').addEventListener('click', () => setZoom(Math.min(1, (workspace.clientWidth - 24) / (editor.offsetWidth || 794))));
 
-    // Save draft + Download Word (.docx)
+    // ZIP + Deflate Compression & Decompression
     const SAVE_KEY = 'fm_word_1page_lock_v1';
     function getCombinedPagesHtml() {
       const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
@@ -1455,7 +1505,24 @@
       for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
       return (c ^ 0xFFFFFFFF) >>> 0;
     }
-    function buildDocxZip(entries) {
+
+    async function deflateRawBytes(bytes) {
+      if (typeof CompressionStream === 'function') {
+        try {
+          const cs = new CompressionStream('deflate-raw');
+          const writer = cs.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const buf = await new Response(cs.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    async function buildDocxZipAsync(entries) {
       const enc = new TextEncoder();
       const parts = [];
       const central = [];
@@ -1463,20 +1530,25 @@
 
       for (const [name, content] of entries) {
         const nameBytes = enc.encode(name);
-        const dataBytes = typeof content === 'string' ? enc.encode(content) : content;
-        const crc = crc32(dataBytes);
+        const rawBytes = typeof content === 'string' ? enc.encode(content) : content;
+        const crc = crc32(rawBytes);
+
+        const deflated = await deflateRawBytes(rawBytes);
+        const useDeflate = deflated && deflated.length < rawBytes.length;
+        const method = useDeflate ? 8 : 0;
+        const dataBytes = useDeflate ? deflated : rawBytes;
 
         const local = new Uint8Array(30 + nameBytes.length);
         const lv = new DataView(local.buffer);
         lv.setUint32(0, 0x04034b50, true);
         lv.setUint16(4, 20, true);
         lv.setUint16(6, 0x0800, true);
-        lv.setUint16(8, 0, true);
+        lv.setUint16(8, method, true);
         lv.setUint16(10, 0, true);
         lv.setUint16(12, 0, true);
         lv.setUint32(14, crc, true);
         lv.setUint32(18, dataBytes.length, true);
-        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint32(22, rawBytes.length, true);
         lv.setUint16(26, nameBytes.length, true);
         lv.setUint16(28, 0, true);
         local.set(nameBytes, 30);
@@ -1489,12 +1561,12 @@
         cv.setUint16(4, 20, true);
         cv.setUint16(6, 20, true);
         cv.setUint16(8, 0x0800, true);
-        cv.setUint16(10, 0, true);
+        cv.setUint16(10, method, true);
         cv.setUint16(12, 0, true);
         cv.setUint16(14, 0, true);
         cv.setUint32(16, crc, true);
         cv.setUint32(20, dataBytes.length, true);
-        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint32(24, rawBytes.length, true);
         cv.setUint16(28, nameBytes.length, true);
         cv.setUint16(30, 0, true);
         cv.setUint16(32, 0, true);
@@ -1591,14 +1663,23 @@
         const bXml = borderless
           ? '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>'
           : '<w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders>';
+        const colNodes = Array.from(node.querySelectorAll('colgroup col'));
+        const gridXml = colNodes.length
+          ? `<w:tblGrid>${colNodes.map(c => {
+              const pct = parseFloat(c.style.width) || (100 / colNodes.length);
+              const dxa = Math.round((pct / 100) * parseFloat(paperW.value || 21) * 566.929);
+              return `<w:gridCol w:w="${dxa}"/>`;
+            }).join('')}</w:tblGrid>`
+          : '';
         const rows = Array.from(node.rows || []).map(tr => {
           const cells = Array.from(tr.cells || []).map(td => {
+            const spanAttr = td.colSpan > 1 ? `<w:gridSpan w:val="${td.colSpan}"/>` : '';
             const inner = Array.from(td.childNodes).map(c => domNodeToWordXml(c, fontName, sizeHalfPt, nextState)).join('');
-            return `<w:tc><w:p>${inner || '<w:r/>'}</w:p></w:tc>`;
+            return `<w:tc><w:tcPr>${spanAttr}</w:tcPr><w:p>${inner || '<w:r/>'}</w:p></w:tc>`;
           }).join('');
           return `<w:tr>${cells}</w:tr>`;
         }).join('');
-        return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${bXml}</w:tblPr>${rows}</w:tbl>`;
+        return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${bXml}</w:tblPr>${gridXml}${rows}</w:tbl>`;
       }
 
       const innerXml = Array.from(node.childNodes).map(c => domNodeToWordXml(c, fontName, sizeHalfPt, nextState)).join('');
@@ -1610,11 +1691,13 @@
       return innerXml;
     }
 
-    function exportDocx() {
+    async function buildDocxBlob() {
       const activeMeta = getFontMeta(fontNameSelect.value);
       const wordFont = activeMeta.label;
       const ptVal = parseFloat(editor.style.fontSize || '11pt') || 11;
       const sizeHalfPt = Math.round(ptVal * 2);
+      const lineRatio = parseFloat(document.getElementById('lineSpacingSelect').value || editor.style.lineHeight || '1.18') || 1.18;
+      const lineTwips = Math.round(lineRatio * 240);
 
       const wTwips = Math.round(parseFloat(paperW.value || 21) * 566.929);
       const hTwips = Math.round(parseFloat(paperH.value || 29.7) * 566.929);
@@ -1623,13 +1706,18 @@
       const bTwips = Math.round(parseFloat(mBottom.value || 1.27) * 566.929);
       const lTwips = Math.round(parseFloat(mLeft.value || 1.9) * 566.929);
 
+      const headerText = (editor.querySelector('.page-header-box')?.textContent || '').trim();
+      const footerText = (editor.querySelector('.page-footer-box')?.textContent || '').trim();
+      const hasHeader = editor.classList.contains('show-hf') && headerText.length > 0;
+      const hasFooter = editor.classList.contains('show-hf') && footerText.length > 0;
+
       const pages = Array.from(pagesStack.querySelectorAll('.a4-page'));
       const bodyParts = [];
       pages.forEach((p, idx) => {
         const clone = p.cloneNode(true);
         clone.querySelectorAll('.page-header-box,.page-footer-box,.page-num-badge,.draw-canvas').forEach(el => el.remove());
         const pXml = Array.from(clone.childNodes).map(n => domNodeToWordXml(n, wordFont, sizeHalfPt)).join('');
-        bodyParts.push(pXml ? `<w:p>${pXml}</w:p>` : '<w:p/>');
+        bodyParts.push(pXml ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${lineTwips}" w:lineRule="auto"/></w:pPr>${pXml}</w:p>` : '<w:p/>');
         if (idx < pages.length - 1) {
           bodyParts.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
         }
@@ -1640,35 +1728,134 @@
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>
+  ${hasHeader ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}
+  ${hasFooter ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}
 </Types>`;
+
+      const docRels = [
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>',
+        hasHeader ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>' : '',
+        hasFooter ? '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : ''
+      ].filter(Boolean).join('\n  ');
 
       const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
 
+      const documentRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${docRels}
+</Relationships>`;
+
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        <w:rFonts w:ascii="${escapeXml(wordFont)}" w:hAnsi="${escapeXml(wordFont)}" w:cs="${escapeXml(wordFont)}"/>
+        <w:sz w:val="${sizeHalfPt}"/>
+        <w:szCs w:val="${sizeHalfPt}"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr>
+        <w:spacing w:before="0" w:after="0" w:line="${lineTwips}" w:lineRule="auto"/>
+      </w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+</w:styles>`;
+
+      const fontTableXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:font w:name="${escapeXml(wordFont)}"><w:charset w:val="00"/><w:family w:val="auto"/></w:font>
+  <w:font w:name="FMBindumathi"><w:charset w:val="00"/><w:family w:val="auto"/></w:font>
+  <w:font w:name="FM Abhaya"><w:charset w:val="00"/><w:family w:val="auto"/></w:font>
+</w:fonts>`;
+
+      const headerRef = hasHeader ? '<w:headerReference w:type="default" r:id="rId3"/>' : '';
+      const footerRef = hasFooter ? '<w:footerReference w:type="default" r:id="rId4"/>' : '';
+      const orientXml = editor.classList.contains('landscape') ? '<w:pgSz w:w="' + wTwips + '" w:h="' + hTwips + '" w:orient="landscape"/>' : `<w:pgSz w:w="${wTwips}" w:h="${hTwips}"/>`;
+
       const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     ${bodyParts.join('')}
     <w:sectPr>
-      <w:pgSz w:w="${wTwips}" w:h="${hTwips}"/>
+      ${headerRef}
+      ${footerRef}
+      ${orientXml}
       <w:pgMar w:top="${tTwips}" w:right="${rTwips}" w:bottom="${bTwips}" w:left="${lTwips}" w:header="720" w:footer="720" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
 
-      const blob = buildDocxZip([
+      const entries = [
         ['[Content_Types].xml', contentTypes],
         ['_rels/.rels', rootRels],
-        ['word/document.xml', documentXml]
-      ]);
+        ['word/document.xml', documentXml],
+        ['word/_rels/document.xml.rels', documentRelsXml],
+        ['word/styles.xml', stylesXml],
+        ['word/fontTable.xml', fontTableXml]
+      ];
+
+      if (hasHeader) {
+        entries.push([
+          'word/header1.xml',
+          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:rPr><w:rFonts w:ascii="${escapeXml(wordFont)}" w:hAnsi="${escapeXml(wordFont)}" w:cs="${escapeXml(wordFont)}"/></w:rPr><w:t xml:space="preserve">${escapeXml(headerText)}</w:t></w:r></w:p></w:hdr>`
+        ]);
+      }
+      if (hasFooter) {
+        entries.push([
+          'word/footer1.xml',
+          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:rPr><w:rFonts w:ascii="${escapeXml(wordFont)}" w:hAnsi="${escapeXml(wordFont)}" w:cs="${escapeXml(wordFont)}"/></w:rPr><w:t xml:space="preserve">${escapeXml(footerText)}</w:t></w:r></w:p></w:ftr>`
+        ]);
+      }
+
+      return buildDocxZipAsync(entries);
+    }
+
+    async function writeBlobToHandle(handle, blob) {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    }
+
+    async function saveDocument({ forceSaveAs = false } = {}) {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      const blob = await buildDocxBlob();
+
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          if (forceSaveAs || !currentFileHandle) {
+            const suggestedName = currentFileName || `FM-Document-${Date.now()}.docx`;
+            currentFileHandle = await window.showSaveFilePicker({
+              suggestedName,
+              types: [{
+                description: 'Word Document (.docx)',
+                accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] }
+              }]
+            });
+            currentFileName = currentFileHandle.name;
+            await persistFileHandle(currentFileHandle);
+          }
+          await writeBlobToHandle(currentFileHandle, blob);
+          updatePageInfoStatus();
+          document.getElementById('statusText').textContent = `Saved: ${currentFileName}`;
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.style.display = 'none';
       a.href = url;
-      a.download = `FM-Document-${Date.now()}.docx`;
+      a.download = currentFileName || `FM-Document-${Date.now()}.docx`;
       document.body.appendChild(a);
       a.click();
       setTimeout(() => {
@@ -1678,11 +1865,430 @@
       document.getElementById('statusText').textContent = 'Saved & Downloaded Word (.docx)';
     }
 
-    function saveDraft() {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
-      exportDocx();
+    async function inflateDeflateRaw(bytes) {
+      if (typeof DecompressionStream === 'function') {
+        try {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const buf = await new Response(ds.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch {
+          return null;
+        }
+      }
+      return null;
     }
-    document.getElementById('btnSave').addEventListener('click', saveDraft);
+
+    async function decodeZipEntries(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const view = new DataView(arrayBuffer);
+      const files = {};
+      let offset = 0;
+      const dec = new TextDecoder();
+
+      while (offset + 30 <= bytes.length) {
+        const sig = view.getUint32(offset, true);
+        if (sig !== 0x04034b50) break;
+        const flags = view.getUint16(offset + 6, true);
+        const method = view.getUint16(offset + 8, true);
+        let compSize = view.getUint32(offset + 18, true);
+        const nameLen = view.getUint16(offset + 26, true);
+        const extraLen = view.getUint16(offset + 28, true);
+        const name = dec.decode(bytes.slice(offset + 30, offset + 30 + nameLen));
+        const dataStart = offset + 30 + nameLen + extraLen;
+
+        if ((flags & 0x0008) && compSize === 0) {
+          let scan = dataStart;
+          while (scan + 4 <= bytes.length) {
+            if (view.getUint32(scan, true) === 0x08074b50) {
+              compSize = scan - dataStart;
+              break;
+            }
+            scan++;
+          }
+          if (compSize === 0) break;
+        }
+
+        const dataEnd = dataStart + compSize;
+        if (dataEnd > bytes.length) break;
+        const rawSlice = bytes.slice(dataStart, dataEnd);
+
+        if (method === 0) {
+          files[name] = dec.decode(rawSlice);
+        } else if (method === 8) {
+          const inflated = await inflateDeflateRaw(rawSlice);
+          if (inflated) files[name] = dec.decode(inflated);
+        }
+        offset = dataEnd + ((flags & 0x0008) ? 16 : 0);
+      }
+      return files;
+    }
+
+    function getDirectChild(el, tagName) {
+      return Array.from(el.childNodes).find(n => n.nodeName === tagName) || null;
+    }
+
+    function dxaToCm(val) {
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? n / 566.929 : 0;
+    }
+
+    function parseWordParagraphEl(child, defaultFontName) {
+      const div = document.createElement('div');
+      const pPr = getDirectChild(child, 'w:pPr');
+      const activeVal = fontNameSelect.value || 'builtin:FMBindumathi';
+      const activeMeta = getFontMeta(activeVal);
+      const activeStack = getResolvedFontStack(activeVal);
+
+      if (pPr) {
+        const jc = getDirectChild(pPr, 'w:jc');
+        const align = jc ? jc.getAttribute('w:val') : '';
+        if (align === 'center') div.style.textAlign = 'center';
+        else if (align === 'right') div.style.textAlign = 'right';
+        else if (align === 'both' || align === 'distribute') div.style.textAlign = 'justify';
+
+        const ind = getDirectChild(pPr, 'w:ind');
+        if (ind) {
+          const left = dxaToCm(ind.getAttribute('w:left') || ind.getAttribute('w:start'));
+          const right = dxaToCm(ind.getAttribute('w:right') || ind.getAttribute('w:end'));
+          const hanging = dxaToCm(ind.getAttribute('w:hanging'));
+          const firstLine = dxaToCm(ind.getAttribute('w:firstLine'));
+          if (left) div.style.paddingLeft = `${left.toFixed(3)}cm`;
+          if (right) div.style.paddingRight = `${right.toFixed(3)}cm`;
+          if (hanging) div.style.textIndent = `-${hanging.toFixed(3)}cm`;
+          else if (firstLine) div.style.textIndent = `${firstLine.toFixed(3)}cm`;
+        }
+
+        const spacing = getDirectChild(pPr, 'w:spacing');
+        if (spacing) {
+          const before = dxaToCm(spacing.getAttribute('w:before'));
+          const after = dxaToCm(spacing.getAttribute('w:after'));
+          const line = parseFloat(spacing.getAttribute('w:line'));
+          const rule = spacing.getAttribute('w:lineRule') || 'auto';
+          if (before) div.style.marginTop = `${before.toFixed(3)}cm`;
+          if (after) div.style.marginBottom = `${after.toFixed(3)}cm`;
+          if (Number.isFinite(line) && line > 0) {
+            if (rule === 'exact' || rule === 'atLeast') {
+              div.style.lineHeight = `${(line / 20).toFixed(2)}pt`;
+            } else {
+              div.style.lineHeight = (line / 240).toFixed(2);
+            }
+          }
+        }
+      }
+
+      let hasPageBreak = false;
+      Array.from(child.childNodes).forEach(n => {
+        if (n.nodeName === 'w:r') {
+          const rPr = getDirectChild(n, 'w:rPr');
+          const isBold = rPr && Array.from(rPr.childNodes).some(c => c.nodeName === 'w:b' && c.getAttribute('w:val') !== '0');
+          const isItalic = rPr && Array.from(rPr.childNodes).some(c => c.nodeName === 'w:i' && c.getAttribute('w:val') !== '0');
+          const isUnder = rPr && Array.from(rPr.childNodes).some(c => c.nodeName === 'w:u' && c.getAttribute('w:val') !== 'none');
+          const rFonts = rPr ? getDirectChild(rPr, 'w:rFonts') : null;
+          const rFontName = rFonts ? (rFonts.getAttribute('w:cs') || rFonts.getAttribute('w:ascii') || rFonts.getAttribute('w:hAnsi')) : '';
+          const szEl = rPr ? (getDirectChild(rPr, 'w:szCs') || getDirectChild(rPr, 'w:sz')) : null;
+          const halfPt = szEl ? parseFloat(szEl.getAttribute('w:val')) : NaN;
+          const colorEl = rPr ? getDirectChild(rPr, 'w:color') : null;
+          const colorVal = colorEl ? colorEl.getAttribute('w:val') : '';
+          const shdEl = rPr ? getDirectChild(rPr, 'w:shd') : null;
+          const fillVal = shdEl ? shdEl.getAttribute('w:fill') : '';
+
+          const span = document.createElement('span');
+          if (isBold) span.style.fontWeight = 'bold';
+          if (isItalic) span.style.fontStyle = 'italic';
+          if (isUnder) span.style.textDecoration = 'underline';
+
+          if (activeMeta.isFm) {
+            span.style.fontFamily = activeStack;
+            span.setAttribute('data-font-key', activeVal);
+          } else if (rFontName && !/calibri|arial|times new roman/i.test(rFontName)) {
+            span.style.fontFamily = `'${rFontName}', ${activeStack}`;
+          }
+
+          if (Number.isFinite(halfPt) && halfPt > 0) span.style.fontSize = `${(halfPt / 2).toFixed(1)}pt`;
+          if (colorVal && colorVal.toLowerCase() !== 'auto') span.style.color = `#${colorVal}`;
+          if (fillVal && fillVal.toLowerCase() !== 'auto') span.style.backgroundColor = `#${fillVal}`;
+
+          Array.from(n.childNodes).forEach(c => {
+            if (c.nodeName === 'w:t') {
+              let txt = c.textContent || '';
+              if (activeMeta.isFm && hasSinhala(txt)) txt = convertUniToFm(txt);
+              span.appendChild(document.createTextNode(txt));
+            } else if (c.nodeName === 'w:tab') {
+              const tabSpan = document.createElement('span');
+              tabSpan.style.display = 'inline-block';
+              tabSpan.style.minWidth = '1.2cm';
+              tabSpan.textContent = '\t';
+              span.appendChild(tabSpan);
+            } else if (c.nodeName === 'w:br') {
+              if (c.getAttribute('w:type') === 'page') hasPageBreak = true;
+              else span.appendChild(document.createElement('br'));
+            }
+          });
+          div.appendChild(span);
+        }
+      });
+      return { el: div, hasPageBreak };
+    }
+
+    function parseWordTableEl(tblNode, pageWidthCm, defaultFontName) {
+      const tbl = document.createElement('table');
+      tbl.className = 'doc-table';
+
+      const tblPr = getDirectChild(tblNode, 'w:tblPr');
+      const tblBorders = tblPr ? getDirectChild(tblPr, 'w:tblBorders') : null;
+      let isBorderless = false;
+      if (tblBorders) {
+        const sides = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'];
+        const visibleCount = sides.filter(s => {
+          const el = getDirectChild(tblBorders, `w:${s}`);
+          return el && el.getAttribute('w:val') && el.getAttribute('w:val') !== 'none' && el.getAttribute('w:val') !== 'nil';
+        }).length;
+        if (visibleCount === 0) isBorderless = true;
+      }
+      if (isBorderless) tbl.classList.add('borderless');
+
+      const tblGrid = getDirectChild(tblNode, 'w:tblGrid');
+      const gridCols = tblGrid
+        ? Array.from(tblGrid.childNodes).filter(n => n.nodeName === 'w:gridCol').map(c => parseFloat(c.getAttribute('w:w')) || 0)
+        : [];
+      const totalGridW = gridCols.reduce((a, b) => a + b, 0);
+
+      if (gridCols.length > 0 && totalGridW > 0) {
+        const colgroup = document.createElement('colgroup');
+        gridCols.forEach(w => {
+          const col = document.createElement('col');
+          col.style.width = `${((w / totalGridW) * 100).toFixed(2)}%`;
+          colgroup.appendChild(col);
+        });
+        tbl.appendChild(colgroup);
+      }
+
+      const activeVMerge = {};
+
+      Array.from(tblNode.childNodes).forEach((trNode) => {
+        if (trNode.nodeName !== 'w:tr') return;
+        const tr = tbl.insertRow(-1);
+
+        const trPr = getDirectChild(trNode, 'w:trPr');
+        const trHeight = trPr ? getDirectChild(trPr, 'w:trHeight') : null;
+        if (trHeight) {
+          const hCm = dxaToCm(trHeight.getAttribute('w:val'));
+          if (hCm > 0) tr.style.minHeight = `${hCm.toFixed(3)}cm`;
+        }
+
+        let colCursor = 0;
+        Array.from(trNode.childNodes).forEach(tcNode => {
+          if (tcNode.nodeName !== 'w:tc') return;
+          const tcPr = getDirectChild(tcNode, 'w:tcPr');
+
+          const gridSpanEl = tcPr ? getDirectChild(tcPr, 'w:gridSpan') : null;
+          const colSpan = gridSpanEl ? (parseInt(gridSpanEl.getAttribute('w:val'), 10) || 1) : 1;
+
+          const vMergeEl = tcPr ? getDirectChild(tcPr, 'w:vMerge') : null;
+          const vMergeVal = vMergeEl ? (vMergeEl.getAttribute('w:val') || 'continue') : null;
+
+          if (vMergeVal === 'continue') {
+            for (let k = 0; k < colSpan; k++) {
+              const prevTd = activeVMerge[colCursor + k];
+              if (prevTd) prevTd.rowSpan = (prevTd.rowSpan || 1) + 1;
+            }
+            colCursor += colSpan;
+            return;
+          }
+
+          const td = tr.insertCell(-1);
+          if (colSpan > 1) td.colSpan = colSpan;
+
+          if (tcPr) {
+            const tcW = getDirectChild(tcPr, 'w:tcW');
+            if (tcW) {
+              const type = tcW.getAttribute('w:type');
+              const val = parseFloat(tcW.getAttribute('w:w'));
+              if (type === 'pct' && Number.isFinite(val)) {
+                td.style.width = `${(val / 50).toFixed(2)}%`;
+              } else if (Number.isFinite(val) && totalGridW > 0) {
+                td.style.width = `${((val / totalGridW) * 100).toFixed(2)}%`;
+              }
+            }
+            const tcBorders = getDirectChild(tcPr, 'w:tcBorders');
+            if (tcBorders) {
+              ['top', 'right', 'bottom', 'left'].forEach(side => {
+                const bEl = getDirectChild(tcBorders, `w:${side}`);
+                if (bEl && (bEl.getAttribute('w:val') === 'none' || bEl.getAttribute('w:val') === 'nil')) {
+                  td.style[`border${side[0].toUpperCase() + side.slice(1)}`] = 'none';
+                }
+              });
+            }
+            const shd = getDirectChild(tcPr, 'w:shd');
+            if (shd) {
+              const fill = shd.getAttribute('w:fill');
+              if (fill && fill.toLowerCase() !== 'auto') td.style.backgroundColor = `#${fill}`;
+            }
+            const vAlign = getDirectChild(tcPr, 'w:vAlign');
+            if (vAlign && vAlign.getAttribute('w:val')) td.style.verticalAlign = vAlign.getAttribute('w:val');
+          }
+
+          Array.from(tcNode.childNodes).forEach(pNode => {
+            if (pNode.nodeName === 'w:p') {
+              const parsed = parseWordParagraphEl(pNode, defaultFontName);
+              td.appendChild(parsed.el);
+            }
+          });
+
+          for (let k = 0; k < colSpan; k++) {
+            activeVMerge[colCursor + k] = vMergeVal === 'restart' ? td : null;
+          }
+          colCursor += colSpan;
+        });
+      });
+
+      return tbl;
+    }
+
+    async function importDocxToEditor(arrayBuffer, fileName) {
+      const files = await decodeZipEntries(arrayBuffer);
+      const docXml = files['word/document.xml'];
+      if (!docXml) {
+        alert('Could not read .docx content');
+        return;
+      }
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(docXml, 'application/xml');
+      const body = xmlDoc.getElementsByTagName('w:body')[0];
+      if (!body) return;
+
+      const sectPr = body.getElementsByTagName('w:sectPr')[0];
+      if (sectPr) {
+        const pgSz = sectPr.getElementsByTagName('w:pgSz')[0];
+        const pgMar = sectPr.getElementsByTagName('w:pgMar')[0];
+        if (pgSz) {
+          const wCm = dxaToCm(pgSz.getAttribute('w:w'));
+          const hCm = dxaToCm(pgSz.getAttribute('w:h'));
+          if (wCm > 0 && hCm > 0) {
+            paperW.value = wCm.toFixed(2);
+            paperH.value = hCm.toFixed(2);
+            const isLand = pgSz.getAttribute('w:orient') === 'landscape' || wCm > hCm;
+            editor.classList.toggle('landscape', isLand);
+            document.getElementById('orientLandscape').classList.toggle('active', isLand);
+            document.getElementById('orientPortrait').classList.toggle('active', !isLand);
+          }
+        }
+        if (pgMar) {
+          const t = dxaToCm(pgMar.getAttribute('w:top'));
+          const r = dxaToCm(pgMar.getAttribute('w:right'));
+          const b = dxaToCm(pgMar.getAttribute('w:bottom'));
+          const l = dxaToCm(pgMar.getAttribute('w:left'));
+          if (t) mTop.value = t.toFixed(2);
+          if (r) mRight.value = r.toFixed(2);
+          if (b) mBottom.value = b.toFixed(2);
+          if (l) mLeft.value = l.toFixed(2);
+        }
+      }
+      applyPageSetup();
+
+      pagesStack.querySelectorAll('.extra-page').forEach(p => p.remove());
+      const hBox = document.createElement('div');
+      hBox.className = 'page-header-box';
+      hBox.contentEditable = 'true';
+      hBox.textContent = 'Header';
+
+      const fBox = document.createElement('div');
+      fBox.className = 'page-footer-box';
+      fBox.contentEditable = 'true';
+      fBox.textContent = 'Footer';
+
+      if (files['word/header1.xml']) {
+        const hDoc = parser.parseFromString(files['word/header1.xml'], 'application/xml');
+        const hTxt = (hDoc.documentElement?.textContent || '').trim();
+        if (hTxt) { hBox.textContent = hTxt; editor.classList.add('show-hf'); }
+      }
+      if (files['word/footer1.xml']) {
+        const fDoc = parser.parseFromString(files['word/footer1.xml'], 'application/xml');
+        const fTxt = (fDoc.documentElement?.textContent || '').trim();
+        if (fTxt) { fBox.textContent = fTxt; editor.classList.add('show-hf'); }
+      }
+
+      const badge = document.createElement('div');
+      badge.className = 'page-num-badge';
+      badge.textContent = '1';
+
+      editor.innerHTML = '';
+      editor.append(hBox, fBox, badge);
+
+      const pageContainers = [editor];
+      let currentPageIdx = 0;
+      const pageWidthCm = parseFloat(paperW.value || 21);
+      const defaultFontName = getFontMeta(fontNameSelect.value).label;
+
+      Array.from(body.childNodes).forEach(child => {
+        if (child.nodeName === 'w:p') {
+          const parsed = parseWordParagraphEl(child, defaultFontName);
+          const targetPage = pageContainers[currentPageIdx];
+          const anchor = targetPage.querySelector('.page-footer-box') || targetPage.querySelector('.page-num-badge') || null;
+          targetPage.insertBefore(parsed.el, anchor);
+
+          if (parsed.hasPageBreak) {
+            currentPageIdx += 1;
+            const nextP = createExtraPage(currentPageIdx + 1);
+            pagesStack.appendChild(nextP);
+            pageContainers.push(nextP);
+          }
+        } else if (child.nodeName === 'w:tbl') {
+          const tbl = parseWordTableEl(child, pageWidthCm, defaultFontName);
+          const targetPage = pageContainers[currentPageIdx];
+          const anchor = targetPage.querySelector('.page-footer-box') || targetPage.querySelector('.page-num-badge') || null;
+          targetPage.insertBefore(tbl, anchor);
+        }
+      });
+
+      currentFileName = fileName;
+      updatePageInfoStatus();
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
+      document.getElementById('statusText').textContent = `Opened: ${fileName}`;
+    }
+
+    async function openDocument() {
+      if (typeof window.showOpenFilePicker === 'function') {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [{
+              description: 'Word Document (.docx)',
+              accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] }
+            }]
+          });
+          if (!handle) return;
+          const file = await handle.getFile();
+          const buf = await file.arrayBuffer();
+          currentFileHandle = handle;
+          currentFileName = handle.name;
+          await persistFileHandle(handle);
+          await importDocxToEditor(buf, handle.name);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      document.getElementById('openDocInput').click();
+    }
+
+    document.getElementById('openDocInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      currentFileHandle = null;
+      currentFileName = file.name;
+      await importDocxToEditor(await file.arrayBuffer(), file.name);
+    });
+
+    document.getElementById('btnSave').addEventListener('click', () => saveDocument({ forceSaveAs: false }));
+    document.getElementById('btnSaveDoc').addEventListener('click', () => saveDocument({ forceSaveAs: false }));
+    document.getElementById('btnSaveAsDoc').addEventListener('click', () => saveDocument({ forceSaveAs: true }));
+    document.getElementById('btnOpenDoc').addEventListener('click', openDocument);
+
     document.getElementById('btnPrint').addEventListener('click', () => {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ html: getCombinedPagesHtml(), fontName: fontNameSelect.value }));
       window.print();
@@ -1695,6 +2301,11 @@
     (async function init() {
       customFonts = await loadAllStoredFonts();
       renderCustomFonts();
+      const storedHandle = await restoreFileHandle();
+      if (storedHandle && storedHandle.handle) {
+        currentFileHandle = storedHandle.handle;
+        currentFileName = storedHandle.name || storedHandle.handle.name;
+      }
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         try {
@@ -1708,7 +2319,9 @@
       fontBoxLabel.textContent = meta.label;
       editor.style.fontFamily = getResolvedFontStack(fontNameSelect.value);
       editor.classList.toggle('font-english', !meta.isFm);
+      editor.classList.toggle('fm-mode', meta.isFm);
       applyPageSetup();
+      updatePageInfoStatus();
     })();
   </script>
 </body>
